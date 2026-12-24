@@ -1,6 +1,7 @@
 "use client";
 
-import { Barcode, ChevronRight, Leaf, MapPin } from "lucide-react";
+import { Barcode, ChevronRight, Leaf, MapPin, Sparkles } from "lucide-react";
+import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
 import { useStatusAnnouncer } from "@/components/status-announcer";
 import type { FoodBatchResponse, PantryResponse, ProductResponse } from "@/features/pantry/api";
@@ -156,13 +157,27 @@ function AddItemFlowContent({ pantry }: { pantry: PantryResponse }) {
               />
             ) : null}
 
-            <div className="flex items-start gap-3 rounded-[4px] border border-dashed border-border-sand bg-surface-low p-4 text-xs text-muted-foreground">
-              <Barcode aria-hidden="true" className="mt-0.5 size-4 shrink-0" />
-              <p>
-                <strong className="font-semibold text-foreground">Escáner de códigos de barras:</strong> disponible en
-                la siguiente etapa (Etapa 3b). Mientras tanto puedes buscar por código desde el catálogo manual.
-              </p>
-            </div>
+            <Link
+              href="/agregar/escaner"
+              className="flex min-h-20 w-full items-center justify-between gap-3 rounded-[4px] border border-primary-container/40 bg-surface-lowest p-4 text-left shadow-ambient transition-colors hover:bg-surface-low focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary-container"
+            >
+              <span className="flex items-start gap-3">
+                <span className="flex size-10 shrink-0 items-center justify-center rounded-[4px] bg-surface-low text-primary">
+                  <Sparkles aria-hidden="true" className="size-5" />
+                </span>
+                <span>
+                  <span className="flex flex-wrap items-center gap-1.5 font-display text-lg font-semibold text-foreground">
+                    Escanear código o foto con IA
+                    <Barcode aria-hidden="true" className="size-4 text-primary-container" />
+                  </span>
+                  <span className="mt-0.5 block text-xs text-muted-foreground">
+                    Escanea códigos de barras en modo continuo o analiza una foto con IA para cargar varios productos
+                    a la vez.
+                  </span>
+                </span>
+              </span>
+              <ChevronRight aria-hidden="true" className="size-5 shrink-0 text-primary-container" />
+            </Link>
           </div>
         </section>
       ) : null}

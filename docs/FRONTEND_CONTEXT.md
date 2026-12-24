@@ -6,25 +6,23 @@
 > backend en [`BACKEND_API_CONTEXT.md`](./BACKEND_API_CONTEXT.md).
 > Actualízalo al cerrar cada bloque de trabajo.
 
-**Última actualización:** 2026-12-23 · **Rama activa:** `feature/etapa-3a-manual-products-batches` (desde `develop` `2c967a8`, con PR #11 y backend PR #23 fusionados)
+**Última actualización:** 2026-12-23 · **Rama activa:** `feature/etapa-3b-barcode-ai-scanner` (desde `develop` `3a015f6`, con PR #12 de Etapa 3a fusionado)
 
 ---
 
 ## 0. Traspaso (para retomar en Claude Code o Antigravity)
 
 **Dónde quedó el trabajo:**
-- En `develop`: PR #11 (`refactor/online-first-pwa`, Opción 1 sin Dexie/Outbox) y `despensa-backend` PR #23 (issue #13 cerrado).
-- Recorrido en navegador verificado (0 errores de consola y 0 errores 5xx: registro, onboarding, dashboard, `/despensa`, `/offline`, `/offline?motivo=limite`, logout).
-- En `feature/etapa-3a-manual-products-batches` (lista para commit/PR hacia `develop`):
-  - **Refactor previo de complejidad:** `src/features/pantry/hooks.ts` dividido en `hooks/{dashboard,queries,mutations,index}.ts`; añadidos `useCategories`, `useProducts` y `useCreateBatchMutation` (online con `Idempotency-Key`).
-  - **Etapa 3a completa (`/agregar`):**
-    - Hub de entrada (`add-item-flow.tsx`), selección/creación de producto (`add-product-step.tsx` con radios de unidad y búsqueda de catálogo), configuración de lote y caducidad con atajos, creación rápida de ubicaciones y vista previa de semáforo FEFO (`add-batch-step.tsx`), y pantalla de éxito (`add-success-step.tsx`).
-    - Accesos en `AppBottomNav` ("Agregar"), `HomeDashboard` y `InventoryView`.
-    - Pruebas unitarias en `tests/unit/add-item-flow.test.tsx`, `pantry-schemas.test.ts` y `pantry-idempotent-mutations.test.tsx`.
+- En `develop`: PR #11 (`refactor/online-first-pwa`), PR #12 (`feature/etapa-3a-manual-products-batches` + Puerta #5 `pnpm test:smoke`) y `despensa-backend` PR #23 (issue #13 cerrado).
+- En `feature/etapa-3b-barcode-ai-scanner` (y `despensa-backend` rama `feature/etapa-3b-vision-multi-provider`):
+  - **Backend multi-proveedor de visión (Ports & Adapters):** `VisionAnalyzer` (`Protocol`) + adaptadores `mock` (por defecto sin API key), `gemini`, `anthropic` (Claude Sonnet) y `openai_compatible` (OpenAI/Ollama/OpenRouter) + `POST /api/v1/pantry/vision/analyze` con JWT, rate limit y matching contra catálogo.
+  - **Frontend Etapa 3b (`/agregar/escaner`):**
+    - BFF `POST /api/bff/pantry/vision/analyze`, `useAnalyzeImageMutation`, `scannerMachine` (XState v5 con cooldown de código de barras), compresión de imagen cliente (`image-compress.ts`), `ScannerView` (cámara en vivo + `BarcodeDetector` + fallback manual + captura/subida de foto para IA) y `BatchReviewQueue` (cola editable en Zustand + guardado masivo online con `Idempotency-Key`).
+    - Acceso directo desde el Hub `/agregar`.
 
 **Cómo retomar:**
-1. Abrir y fusionar PR `feature/etapa-3a-manual-products-batches` → `develop` (con confirmación explícita).
-2. Continuar con **Etapa 3b** (escáner de códigos de barras XState v5 + `BarcodeDetector` + fallback manual, ya desbloqueada por `despensa-backend#13`).
+1. Abrir y fusionar PRs de Etapa 3b en `despensa-backend` y `despensa-frontend` → `develop` (con confirmación explícita).
+2. Continuar con **Etapa 4** (Notificaciones `/notificaciones` y Recetas anti-desperdicio `/recetas`).
 
 **Issues abiertos relevantes:**
 - Backend: ninguno abierto (#13 cerrado con PR #23).
@@ -47,15 +45,15 @@
 | **Etapa 2 · pantry** (Home Dashboard, Inventario, consumo FEFO, outbox offline) | 🟡 Implementada en `feature/etapa-2-pantry`, sin commit/PR | Ver §2b |
 | Pruebas de **seguridad** (Playwright) y **estrés** (k6) | ✅ Escritas y en verde contra FastAPI local | Ver §2b "Seguridad y estrés" |
 
-### Puertas de calidad (última ejecución: 2026-12-23, `feature/etapa-3a-manual-products-batches`)
+### Puertas de calidad (última ejecución: 2026-12-23, `feature/etapa-3b-barcode-ai-scanner`)
 
 | Puerta | Resultado |
 |---|---|
 | `pnpm lint` | ✅ 0 errores |
 | `pnpm typecheck` | ✅ App + SW |
-| `pnpm test` | ✅ 469/469 (34 archivos) |
-| `pnpm build` | ✅ `/agregar` y `/offline` estáticas; `public/sw.js` precachea 33 URLs (1.12 MB) |
-| `pnpm test:smoke` (Puerta #5 en CI + local) | ✅ 4/4 (Mobile + Desktop Chrome: smoke público + full-stack `/agregar` → `/despensa` → consumo → logout en 4.7 s) |
+| `pnpm test` | ✅ 482/482 (37 archivos) |
+| `pnpm build` | ✅ `/agregar`, `/agregar/escaner` y `/offline` estáticas; `public/sw.js` precachea 35 URLs (1.22 MB) |
+| `pnpm test:smoke` (Puerta #5 en CI + local) | ✅ 4/4 (Mobile + Desktop Chrome: smoke público + full-stack `/agregar` + `/agregar/escaner` con IA mock → `/despensa` → consumo → logout en 8.4 s) |
 
 ---
 

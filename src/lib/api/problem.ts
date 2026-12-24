@@ -27,6 +27,8 @@ export const PROBLEM_TYPES = {
   unitNotFound: "unit-not-found",
   insufficientStock: "insufficient-stock",
   notificationNotFound: "notification-not-found",
+  invalidVisionImage: "invalid-vision-image",
+  visionProviderUnavailable: "vision-provider-unavailable",
   // Idempotency-Key (despensa-backend#14): 409 transitorio; 400/422 son bug de
   // cliente (no se reintentan)
   idempotencyRequestInProgress: "idempotency-request-in-progress",

@@ -4,7 +4,10 @@ import { devtools, persist } from "zustand/middleware";
 /** Estado de conexión mostrado en la UI. */
 export type ConnectionStatus = "online" | "offline";
 
-/** Borrador local de un artículo escaneado en modo continuo (aún no enviado a FastAPI). */
+/** Origen del borrador en la cola de escaneo continuo. */
+export type ScannedDraftSource = "barcode" | "ai" | "manual";
+
+/** Borrador local de un artículo escaneado o detectado por IA (aún no enviado a FastAPI). */
 export interface ScannedDraftItem {
   tempId: string;
   barcode: string | null;
@@ -13,6 +16,16 @@ export interface ScannedDraftItem {
   quantity: number;
   unitCode: "g" | "kg" | "ml" | "l" | "pza";
   expirationDate: string;
+  /** Categoría sugerida o elegida cuando el producto aún no existe en catálogo. */
+  categoryId?: string | null;
+  /** Ubicación elegida para guardar el lote (por defecto la primera del hogar). */
+  locationId?: string | null;
+  /** Vida útil estimada (en días) para crear productos nuevos. */
+  estimatedShelfLifeDays?: number;
+  /** Nivel de confianza reportado por el modelo IA (0–1), si aplica. */
+  confidence?: number | null;
+  /** Método que generó el borrador (`barcode`, `ai` o `manual`). */
+  source?: ScannedDraftSource;
 }
 
 /** Estado global de UI (Capa 4). Prohibido guardar aquí respuestas crudas del backend. */
@@ -23,6 +36,7 @@ export interface UiState {
   setActivePantryId: (pantryId: string | null) => void;
   setConnectionStatus: (status: ConnectionStatus) => void;
   enqueueScannedItem: (item: ScannedDraftItem) => void;
+  updateScannedItem: (tempId: string, patch: Partial<Omit<ScannedDraftItem, "tempId">>) => void;
   removeScannedItem: (tempId: string) => void;
   clearContinuousScanQueue: () => void;
 }
@@ -57,6 +71,17 @@ export const useUiStore = create<UiState>()(
             }),
             false,
             "ui/enqueueScannedItem",
+          ),
+
+        updateScannedItem: (tempId, patch) =>
+          set(
+            (state) => ({
+              continuousScanQueue: state.continuousScanQueue.map((entry) =>
+                entry.tempId === tempId ? { ...entry, ...patch } : entry,
+              ),
+            }),
+            false,
+            "ui/updateScannedItem",
           ),
 
         removeScannedItem: (tempId) =>

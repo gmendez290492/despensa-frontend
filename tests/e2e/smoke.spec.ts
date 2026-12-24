@@ -54,7 +54,7 @@ test("smoke público: rutas protegidas redirigen a /login, páginas públicas ca
     page.getByRole("heading", { name: /Bienvenido de vuelta a tu despensa/i }),
   ).toBeVisible();
 
-  for (const protectedPath of ["/despensa", "/agregar"]) {
+  for (const protectedPath of ["/despensa", "/agregar", "/agregar/escaner"]) {
     await page.goto(protectedPath);
     await expect(page).toHaveURL(new RegExp(`/login\\?next=${encodeURIComponent(protectedPath)}$`));
   }
@@ -123,6 +123,20 @@ test("smoke full-stack: registro → hogar → /agregar producto y lote → /des
 
   await expect(page.getByRole("heading", { name: "Producto guardado con éxito" })).toBeVisible();
   await expect(page.getByText(productName, { exact: true })).toBeVisible();
+
+  // 3b. Etapa 3b: /agregar/escaner → análisis de foto IA (mock) → guardar en lote
+  await page.goto("/agregar/escaner");
+  await expect(page.getByRole("heading", { name: "Escáner y cámara con IA" })).toBeVisible();
+  const tinyPng = Buffer.from(
+    "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII=",
+    "base64",
+  );
+  await page
+    .getByLabel(/Seleccionar o tomar foto para análisis con IA/i)
+    .setInputFiles({ name: "compra-smoke.png", mimeType: "image/png", buffer: tinyPng });
+  await expect(page.getByRole("heading", { name: /Cola por confirmar \([1-9]\d*\)/i })).toBeVisible();
+  await page.getByRole("button", { name: /Guardar \d+ productos? en despensa/i }).click();
+  await expect(page.getByText(/productos? guardados? en tu despensa/i).first()).toBeVisible();
 
   // 4. Ver en /despensa y consumir parte del lote
   await page.getByRole("link", { name: /Ver despensa/i }).click();

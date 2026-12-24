@@ -24,6 +24,7 @@ export {
 export {
   isIdempotencyInProgressError,
   useActionMutationId,
+  useAnalyzeImageMutation,
   useConsumeMutation,
   useCreateBatchMutation,
   useCreateLocationMutation,

@@ -15,10 +15,12 @@ import type {
   CreatePantryInput,
   CreateProductInput,
   JoinPantryInput,
+  VisionAnalyzeInput,
 } from "@/lib/pantry/schemas";
 import { consumeSchema } from "@/lib/pantry/schemas";
 import { useUiStore } from "@/stores/ui-store";
 import {
+  analyzePantryImageRequest,
   consumeRequest,
   createBatchRequest,
   createLocationRequest,
@@ -32,6 +34,7 @@ import {
   type LocationResponse,
   type PantryResponse,
   type ProductResponse,
+  type VisionAnalyzeResponse,
 } from "@/features/pantry/api";
 import { applyOptimisticConsume } from "@/features/pantry/fefo";
 import { CONSUME_MUTATION_KEY } from "@/features/pantry/hooks/dashboard";
@@ -176,6 +179,20 @@ export function useCreateBatchMutation() {
       void queryClient.invalidateQueries({ queryKey: pantryKeys.batches(pantryId) });
       void queryClient.invalidateQueries({ queryKey: pantryKeys.dashboard(pantryId) });
     },
+  });
+}
+
+/**
+ * Analizar una foto de alimentos con el adaptador de IA configurado en FastAPI
+ * (solo con red, sin reintentos automáticos para evitar consumo duplicado).
+ *
+ * @returns `UseMutationResult<VisionAnalyzeResponse, ProblemDetailError, VisionAnalyzeInput>`.
+ */
+export function useAnalyzeImageMutation() {
+  return useMutation<VisionAnalyzeResponse, ProblemDetailError, VisionAnalyzeInput>({
+    mutationFn: (input) => analyzePantryImageRequest(input),
+    networkMode: "online",
+    retry: false,
   });
 }
 
