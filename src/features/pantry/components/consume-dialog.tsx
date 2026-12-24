@@ -4,6 +4,7 @@ import { zodResolver } from "@hookform/resolvers/zod";
 import { Info, Utensils, X } from "lucide-react";
 import { useEffect, useId, useRef, useState, type FormEvent } from "react";
 import { useForm, useWatch } from "react-hook-form";
+import { useIsOffline } from "@/components/connection-status-pill";
 import { Alert } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import {
@@ -15,7 +16,7 @@ import {
   inputBaseClass,
 } from "@/components/ui/text-field";
 import { formatQuantity, OptimisticInsufficientStockError, type ProductStock } from "@/features/pantry/fefo";
-import { useActionMutationId, useConsumeMutation } from "@/features/pantry/hooks";
+import { isIdempotencyInProgressError, useActionMutationId, useConsumeMutation } from "@/features/pantry/hooks";
 import { isProblemDetailError, PROBLEM_TYPES } from "@/lib/api/problem";
 import { consumeSchema, type ConsumeInput, type ConsumePayload } from "@/lib/pantry/schemas";
 import { cn } from "@/lib/utils";
@@ -46,24 +47,19 @@ interface Banner {
  *
  * @param product - Producto consumido.
  * @param quantity - Cantidad consumida (decimal `string`).
- * @param queued - `true` si quedó en la outbox sin conexión.
  * @returns p. ej. `"Consumiste 1 l de Leche."`.
  */
 export function consumeOutcomeMessage(
   product: Pick<ProductStock, "productName" | "unitCode">,
   quantity: string,
-  queued: boolean,
 ): string {
-  const amount = formatQuantity(quantity, product.unitCode);
-  return queued
-    ? `Guardado sin conexión: ${amount} de ${product.productName}. Se sincronizará al volver la conexión.`
-    : `Consumiste ${amount} de ${product.productName}.`;
+  return `Consumiste ${formatQuantity(quantity, product.unitCode)} de ${product.productName}.`;
 }
 
 /**
  * Diálogo modal "Registrar consumo" (Stitch "Quick Consume" / "Consume").
- * Descuenta stock por FEFO vía `useConsumeMutation` (optimista y con outbox
- * sin conexión).
+ * Descuenta stock por FEFO vía `useConsumeMutation` (optimista en línea con
+ * `Idempotency-Key`).
  *
  * @remarks
  * - `<dialog>` nativo abierto con `showModal()` desde script (no
@@ -78,6 +74,9 @@ export function consumeOutcomeMessage(
  * - Cantidad con `type="text"` + `inputMode="decimal"` (sin los saltos de
  *   `type="number"`), acepta coma; la unidad y el stock disponible son texto
  *   persistente enlazado con `aria-describedby`.
+ * - Sin conexión el envío usa `aria-disabled="true"` (sigue enfocable y
+ *   anuncia la pista `aria-describedby`); `onSubmit` corta el envío antes de
+ *   validar, incluido el envío implícito con Enter.
  * - `insufficient-stock` (servidor) y `OptimisticInsufficientStockError`
  *   (caché) se muestran como error del campo cantidad y le devuelven el foco.
  * - Estilos modales en `globals.css` (`dialog.app-dialog`): `overscroll-behavior`
@@ -102,7 +101,9 @@ export function ConsumeDialog({
   const productFieldId = `${uid}-product`;
   const quantityId = `${uid}-quantity`;
   const fefoNoteId = `${uid}-fefo`;
+  const offlineHintId = `${uid}-offline`;
 
+  const offline = useIsOffline();
   const consume = useConsumeMutation();
   // Misma Idempotency-Key al reintentar el mismo consumo; nueva si cambia, tras éxito o error definitivo.
   const mutationId = useActionMutationId();
@@ -158,17 +159,14 @@ export function ConsumeDialog({
       {
         pantryId,
         input: { product_id: payload.product_id, quantity: payload.quantity, notes: payload.notes || undefined },
-        productName: product.productName,
-        unitCode: product.unitCode,
         clientMutationId: mutationId.idFor([pantryId, payload]),
       },
       {
-        onSuccess: (outcome) => {
+        onSuccess: (result) => {
           mutationId.release();
-          const quantity = outcome.queued ? payload.quantity : outcome.result.consumed_quantity;
           // Cerrar primero: con el modal abierto la región de estado sería inerte.
           close();
-          onConsumed(consumeOutcomeMessage(product, quantity, outcome.queued));
+          onConsumed(consumeOutcomeMessage(product, result.consumed_quantity));
         },
         onError: (error) => {
           mutationId.release(error);
@@ -198,6 +196,10 @@ export function ConsumeDialog({
             setBanner({ message: "Ya no tienes acceso a este hogar. Cierra el diálogo y recarga tus hogares." });
             return;
           }
+          if (isIdempotencyInProgressError(error)) {
+            setBanner({ message: "Tu solicitud anterior aún se está procesando. Espera unos segundos e inténtalo de nuevo." });
+            return;
+          }
           setBanner({
             message: "No pudimos registrar el consumo. Inténtalo de nuevo.",
             correlationId: isProblemDetailError(error) ? error.correlation_id : undefined,
@@ -208,7 +210,13 @@ export function ConsumeDialog({
   };
 
   // `handleSubmit` se invoca en el evento (no en render): `submitValid` lee el ref del diálogo.
-  const onSubmit = (event: FormEvent<HTMLFormElement>) => void handleSubmit(submitValid)(event);
+  const onSubmit = (event: FormEvent<HTMLFormElement>) => {
+    if (offline) {
+      event.preventDefault();
+      return;
+    }
+    void handleSubmit(submitValid)(event);
+  };
 
   return (
     <dialog
@@ -319,11 +327,24 @@ export function ConsumeDialog({
             <span>Se descuenta primero del lote que vence antes (FEFO).</span>
           </p>
 
+          {offline ? (
+            <p id={offlineHintId} className="text-xs font-medium text-amber-status">
+              Necesitas conexión para registrar un consumo.
+            </p>
+          ) : null}
+
           <div className="flex flex-col-reverse gap-2 pt-1 sm:flex-row sm:justify-end">
             <Button variant="secondary" size="md" onClick={close}>
               Cancelar
             </Button>
-            <Button type="submit" size="md" loading={consume.isPending} loadingText="Registrando…">
+            <Button
+              type="submit"
+              size="md"
+              loading={consume.isPending}
+              loadingText="Registrando…"
+              aria-disabled={offline || undefined}
+              aria-describedby={offline ? offlineHintId : undefined}
+            >
               <Utensils aria-hidden="true" className="size-4" />
               Registrar consumo
             </Button>

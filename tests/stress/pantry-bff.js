@@ -16,7 +16,7 @@
 //                       el mutex del BFF debe hacer 1 rotación real y la sesión seguir viva
 //                       (sin disparar la detección de reuso de FastAPI).
 //   idempotent_replay   el mismo consumo reenviado N veces con la misma Idempotency-Key
-//                       (simula la outbox tras perder respuestas): solo debe descontar una vez.
+//                       (simula reintentos tras perder respuestas): solo debe descontar una vez.
 //                       Test de aceptación de despensa-backend#11 (PR #14).
 //
 // Requisitos: Next (`pnpm build && pnpm start`, con AUTH_COOKIE_SECURE=false en http)

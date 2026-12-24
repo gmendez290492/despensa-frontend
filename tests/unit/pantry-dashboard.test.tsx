@@ -1,10 +1,8 @@
-import "fake-indexeddb/auto";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { act, render, renderHook, screen, waitFor } from "@testing-library/react";
 import { NuqsTestingAdapter } from "nuqs/adapters/testing";
 import type { ReactNode } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { authKeys, type UserResponse } from "@/features/auth/api";
 import {
   BFF_PANTRY_ROUTES,
   pantryKeys,
@@ -22,7 +20,6 @@ import {
   type ConsumeVariables,
 } from "@/features/pantry/hooks";
 import { problemTypeUri } from "@/lib/api/problem";
-import { offlineDb } from "@/lib/db/offline-db";
 import { useUiStore } from "@/stores/ui-store";
 import { IDS, LOCATIONS, makeBatch } from "./helpers/pantry-fixtures";
 
@@ -38,7 +35,6 @@ const { HomeDashboard } = await import("@/features/pantry/components/home-dashbo
  * hacer 4 llamadas.
  */
 
-const USER = { id: "user-a", email: "a@despensa-qa.com", full_name: "A" } as unknown as UserResponse;
 const OTHER_PANTRY = "77777777-7777-4777-8777-777777777777";
 
 const DASHBOARD_PATH = BFF_PANTRY_ROUTES.dashboard(IDS.pantry);
@@ -101,8 +97,6 @@ function setup() {
   const queryClient = new QueryClient({
     defaultOptions: { queries: { retry: false, gcTime: Infinity }, mutations: { retry: false } },
   });
-  // Usuario conocido: el *rebase* de la outbox no pide `/me`.
-  queryClient.setQueryData(authKeys.me(), USER);
   const wrapper = ({ children }: { children: ReactNode }) => (
     <QueryClientProvider client={queryClient}>{children}</QueryClientProvider>
   );
@@ -112,16 +106,13 @@ function setup() {
 const consumeVars = (quantity: string): ConsumeVariables => ({
   pantryId: IDS.pantry,
   input: { product_id: IDS.milk, quantity },
-  productName: "Leche",
-  unitCode: "l",
   clientMutationId: crypto.randomUUID(),
 });
 
 const cachedQuantities = (queryClient: QueryClient) =>
   queryClient.getQueryData<FoodBatchResponse[]>(pantryKeys.batches(IDS.pantry))?.map((b) => b.current_quantity);
 
-beforeEach(async () => {
-  await offlineDb.outboxQueue.clear();
+beforeEach(() => {
   useUiStore.setState({ activePantryId: null, connectionStatus: "online" });
 });
 
@@ -131,22 +122,8 @@ afterEach(() => {
 });
 
 describe("usePantryDashboard", () => {
-  it("siembra lista, ubicaciones, lotes (con la outbox re-aplicada) y alertas con el mismo updatedAt", async () => {
+  it("siembra lista, ubicaciones, lotes y alertas con el mismo updatedAt", async () => {
     const fetchMock = routeFetch({ [DASHBOARD_PATH]: () => json(dashboardBody()) });
-    await offlineDb.outboxQueue.add({
-      clientMutationId: crypto.randomUUID(),
-      userId: USER.id,
-      endpoint: CONSUME_PATH,
-      method: "POST",
-      payload: { product_id: IDS.milk, quantity: "0.5" },
-      pantryId: IDS.pantry,
-      status: "pending",
-      createdAt: new Date().toISOString(),
-      kind: "consume",
-      label: "Leche · 0,5 l",
-      attempts: 0,
-      lastError: null,
-    });
     const { queryClient, wrapper } = setup();
     const before = Date.now();
 
@@ -156,7 +133,7 @@ describe("usePantryDashboard", () => {
     expect(calledPaths(fetchMock)).toEqual([DASHBOARD_PATH]);
     expect(queryClient.getQueryData(pantryKeys.list())).toEqual([PANTRY]);
     expect(queryClient.getQueryData(pantryKeys.locations(IDS.pantry))).toEqual(LOCATIONS);
-    expect(cachedQuantities(queryClient)).toEqual(["1.5"]);
+    expect(cachedQuantities(queryClient)).toEqual(["2"]);
     expect(queryClient.getQueryData(pantryKeys.unreadNotifications())).toBe(3);
 
     const updatedAt = queryClient.getQueryState(pantryKeys.batches(IDS.pantry))!.dataUpdatedAt;

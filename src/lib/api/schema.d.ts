@@ -241,7 +241,7 @@ export interface paths {
         };
         /**
          * Buscar productos en el catálogo
-         * @description Busca productos por categoría o por texto.
+         * @description Busca productos por categoría, nombre o código de barras exacto con paginación.
          */
         get: operations["list_products_api_v1_products_get"];
         put?: never;
@@ -2028,8 +2028,12 @@ export interface operations {
         parameters: {
             query?: {
                 category_id?: string | null;
-                /** @description Término de búsqueda */
+                /** @description Término de búsqueda por nombre o código de barras exacto */
                 q?: string | null;
+                /** @description Máximo de resultados a devolver */
+                limit?: number;
+                /** @description Desplazamiento para paginación */
+                offset?: number;
             };
             header?: never;
             path?: never;

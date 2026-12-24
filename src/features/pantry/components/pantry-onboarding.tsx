@@ -211,8 +211,7 @@ function JoinPantryForm({ offline }: { offline: boolean }) {
  *   foco devuelto (React Hook Form), no banners genéricos.
  * - El código desactiva autocorrección y mayúsculas automáticas (es un
  *   identificador, no prosa).
- * - Sin conexión se bloquea el envío con texto visible (estas acciones no se
- *   encolan en la outbox).
+ * - Sin conexión se bloquea el envío con texto visible (requiere red).
  * - Cada envío lleva una `Idempotency-Key` por intención (`useActionMutationId`):
  *   el doble toque o el reintento tras 5xx/timeout con el mismo cuerpo
  *   reutiliza la clave; un `409 idempotency-request-in-progress` muestra un

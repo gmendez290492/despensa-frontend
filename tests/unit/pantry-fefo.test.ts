@@ -3,7 +3,6 @@ import type { FoodBatchResponse } from "@/features/pantry/api";
 import {
   applyOptimisticConsume,
   ageBatches,
-  applyPendingConsumes,
   computeSemaforo,
   computeStats,
   elapsedCalendarDays,
@@ -95,27 +94,6 @@ describe("applyOptimisticConsume (réplica de consume_product_fefo)", () => {
 
   it("producto sin lotes lanza con disponible 0", () => {
     expect(() => applyOptimisticConsume([batch()], RICE, "1")).toThrow(/disponible: 0/);
-  });
-});
-
-describe("applyPendingConsumes (rebase de la outbox sobre datos del servidor)", () => {
-  it("re-aplica los consumos pendientes en orden FIFO", () => {
-    const a = batch({ id: "a", expiration_date: "2026-12-01", current_quantity: "1" });
-    const b = batch({ id: "b", expiration_date: "2026-12-05", current_quantity: "1" });
-    const result = applyPendingConsumes([a, b], [
-      { productId: MILK, quantity: "0.5" },
-      { productId: MILK, quantity: "0.7" },
-    ]);
-    expect(result.map((x) => [x.id, x.current_quantity])).toEqual([["b", "0.8"]]);
-  });
-
-  it("omite los que ya no caben (serán conflicto al drenar) y aplica los siguientes", () => {
-    const a = batch({ id: "a", current_quantity: "1" });
-    const result = applyPendingConsumes([a], [
-      { productId: MILK, quantity: "5" },
-      { productId: MILK, quantity: "0.25" },
-    ]);
-    expect(result[0]!.current_quantity).toBe("0.75");
   });
 });
 

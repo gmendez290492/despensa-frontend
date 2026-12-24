@@ -217,42 +217,6 @@ export function applyOptimisticConsume(
   });
 }
 
-/** Consumo aún no confirmado por FastAPI (fila `pending` de la outbox). */
-export interface PendingConsume {
-  productId: string;
-  quantity: string;
-}
-
-/**
- * Re-aplica sobre datos frescos del servidor los consumos que siguen en la
- * outbox, para que un refetch (foco, `staleTime`, invalidación) no "devuelva"
- * stock que el usuario ya consumió sin red. Los que ya no caben en el stock
- * del servidor se omiten: el drenado los marcará `conflict`.
- *
- * @param batches - Lotes recién recibidos de FastAPI.
- * @param pending - Consumos pendientes en orden FIFO.
- * @returns Lotes con los consumos pendientes descontados.
- *
- * @example
- * ```ts
- * applyPendingConsumes(serverBatches, [{ productId: milkId, quantity: "1" }]);
- * ```
- */
-export function applyPendingConsumes(
-  batches: readonly FoodBatchResponse[],
-  pending: readonly PendingConsume[],
-): FoodBatchResponse[] {
-  let next = [...batches];
-  for (const consume of pending) {
-    try {
-      next = applyOptimisticConsume(next, consume.productId, consume.quantity);
-    } catch (error) {
-      if (!(error instanceof OptimisticInsufficientStockError)) throw error;
-    }
-  }
-  return next;
-}
-
 /** Umbrales del semáforo de FastAPI (`calcular_semaforo`). */
 export const SEMAFORO_THRESHOLDS = { criticalMaxDays: 3, cautionMaxDays: 7 } as const;
 

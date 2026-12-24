@@ -96,8 +96,8 @@ export function useRegisterMutation() {
 
 /**
  * Mutación de logout. En `onSettled` (también si falla la red) limpia el
- * estado ligado al usuario: Zustand, caché de TanStack Query, IndexedDB y
- * cachés runtime del Service Worker.
+ * estado ligado al usuario: Zustand, caché de TanStack Query y cachés runtime
+ * del Service Worker.
  *
  * @returns `UseMutationResult<void, ProblemDetailError, void>`.
  */
@@ -112,9 +112,9 @@ export function useLogoutMutation() {
 }
 
 /**
- * Borra el estado local ligado al usuario: Zustand, caché de TanStack Query,
- * IndexedDB (Dexie) y cachés runtime del SW. Nunca lanza. Se espera antes de
- * que los callbacks de `mutate()` naveguen.
+ * Borra el estado local ligado al usuario: Zustand, caché de TanStack Query y
+ * cachés runtime del SW. Nunca lanza. Se espera antes de que los callbacks de
+ * `mutate()` naveguen.
  *
  * @param queryClient - Cliente de TanStack Query a vaciar.
  */

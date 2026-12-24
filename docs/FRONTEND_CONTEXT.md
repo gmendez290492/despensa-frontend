@@ -6,46 +6,38 @@
 > backend en [`BACKEND_API_CONTEXT.md`](./BACKEND_API_CONTEXT.md).
 > Actualízalo al cerrar cada bloque de trabajo.
 
-**Última actualización:** 2026-11-27 (cierre de sesión) · **Rama activa:** `feature/pantry-followups` (desde `develop` `8cfac90`) · En `develop`: Etapa 2 (PR #7) e issues #5/#6 (PR #8)
+**Última actualización:** 2026-12-23 · **Rama activa:** `refactor/online-first-pwa` (desde `develop` `f802aa2`, con PR #9 fusionado)
 
 ---
 
 ## 0. Traspaso (para retomar en Claude Code o Antigravity)
 
 **Dónde quedó el trabajo:**
-- `develop` tiene la Etapa 2 completa y los issues frontend #5 y #6 cerrados.
-- La rama `feature/pantry-followups` (PR hacia `develop`, ver §6) añade:
-  - `Idempotency-Key` en las mutaciones online (crear hogar, unirse, ubicación, producto) y la documentación JSDoc completa de `features/pantry/{api,hooks}.ts`;
-  - `/offline?motivo=limite` ante un 429 del refresh;
-  - los hallazgos MWG 3, 4 y 5 (rem, contraste del slider, `aria-disabled` en auth);
-  - la skill `backend-integration-suites` y las lecciones de la Etapa 2 en los agentes;
-  - **issue #10**: el panel usa `GET /api/bff/pantries/{id}/dashboard` (1 petición en la primera carga con hogar guardado, 2 sin él) y siembra `list/locations/batches/unreadNotifications`; fallback a las 4 llamadas ante `404` (ver `BACKEND_API_CONTEXT.md` §2.2).
+- En `develop`: Etapa 2 (PR #7), issues #5/#6 (PR #8) y PR #9 (`feature/pantry-followups`: dashboard agregado #10, `Idempotency-Key` online, `/offline?motivo=limite`, mejoras MWG, OpenAPI #22). Issues #10 (frontend), #17 y #21 (backend) cerrados.
+- En `refactor/online-first-pwa` (lista para PR hacia `develop`): **simplificación a Online-First + PWA ligera (Opción 1)**:
+  - Retirada toda la capa de escritura offline (`dexie`, `dexie-react-hooks`, `fake-indexeddb`, `offline-db.ts`, `outbox.ts`, `OutboxBanner`, `OutboxSync`, rebase de lotes y modal de logout con pendientes).
+  - Conservada la PWA ligera (`manifest.ts`, Serwist `src/sw.ts`, `/offline` + `/offline?motivo=limite`, `ConnectionStatusPill`, limpieza de Cache Storage en logout) y la `Idempotency-Key` online (`useActionMutationId`, `isTransientError` movida a `src/lib/api/problem.ts`).
+  - `useConsumeMutation` pasa a ser optimista online (`networkMode: "online"`, `Idempotency-Key`); `ConsumeDialog` bloquea el envío sin conexión con `aria-disabled` y aviso visible.
+  - `AppProviders` cambia TanStack Query a `networkMode: "online"` (`gcTime: 5 min`).
+  - Agentes y skills actualizados y sincronizados (`.agents/` ⇄ `.claude/`); retirada la skill `offline-outbox-mutation`.
 
 **Cómo retomar:**
-1. Lee `AGENTS.md` y este documento (§1 estado, §2b Etapa 2, §6 próximos pasos).
+1. Lee `AGENTS.md` y este documento (§1 estado, §6 próximos pasos).
 2. `gh issue list` en `gmendez290492/despensa-frontend` y en `gmendez290492/despensa-backend`.
-3. `git checkout develop && git pull`; si el PR de `feature/pantry-followups` sigue abierto, revísalo y espera la confirmación del usuario para el merge.
+3. Abre/fusiona el PR de `refactor/online-first-pwa` → `develop` (con confirmación explícita).
 4. Para validar contra el backend, usa la skill `backend-integration-suites` (Antigravity: `.agents/skills/`; Claude Code: `.claude/skills/`).
 
 **Issues abiertos relevantes:**
 - Backend:
-  - despensa-backend#13: validador de `purchase_date`, `ilike` sin escapar, búsqueda por código de barras, paginación. Bloquea el escáner.
-  - despensa-backend#16 (rendimiento): **resuelto**. PR #19 optimiza el coste por petición y añade `docker-compose.prod-like.yml` (4 workers). PR #20 añade `GET /pantries/{id}/dashboard`. Resultados k6 vía BFF en prod-like:
-    - `load` 50 VUs, p95 del panel: 4,8 s (dev, 1 proceso) → 112 ms (4 llamadas) → **32 ms** (dashboard).
-    - `spike` 200 VUs, p95: 9,7 s → 3,65 s → **50 ms**, 0 % de fallos, 64 paneles/s.
-  - despensa-backend#17: resuelto en PR #18 (enum de `type` problem+json por status). `openapi.json` sincronizado; todos los slugs existen en `PROBLEM_TYPES`.
-  - despensa-backend#21: resuelto en PR #22 (`d7c0fae`). Hay 401 documentado en todas las rutas con Bearer y el 422 es `application/problem+json` (`validation-error`, `errors: [{loc,msg,type}]`) también en el comportamiento. `openapi.json` ya está sincronizado y `HTTPValidationError` desapareció del schema. Cuando no queden backends antiguos, se puede quitar la rama `Array.isArray(body.detail)` de `src/lib/api/problem.ts`.
-- Frontend: #10 (dashboard agregado) implementado en `feature/pantry-followups` (PR #9). Se cierra a mano al fusionar en `develop`.
+  - despensa-backend#13: validador de `purchase_date`, `ilike` sin escapar, búsqueda por código de barras y paginación (en progreso en rama de fix).
+- Frontend: ninguno abierto (#10 cerrado al fusionar PR #9).
 
-**Pendiente de esta sesión:** las pruebas manuales en Chrome (extensión Claude in Chrome) no se pudieron ejecutar porque las herramientas del navegador no estaban activas. Se retoma con `claude --chrome --resume` (Claude Code) o con el navegador de Antigravity. Recorrido sugerido:
+**Recorrido manual sugerido en navegador (simplificado sin outbox):**
 1. Registro y onboarding: crear hogar e invitar.
 2. Panel e inventario: filtros y semáforo.
-3. "Registrar consumo".
-4. Sin conexión (DevTools → Network → Offline): consumir, ver "N cambio(s) pendiente(s)" y reconectar.
-5. Conflicto `insufficient-stock` con dos cuentas.
-6. "Cerrar sesión" con cambios pendientes (diálogo).
-7. `/offline?motivo=limite`.
-8. En Application: cookies `HttpOnly` y ningún token en storage ni en IndexedDB.
+3. "Registrar consumo" (en línea, optimista) y verificar aviso sin conexión (`aria-disabled`).
+4. `/offline` y `/offline?motivo=limite`.
+5. Cierre de sesión y verificación en Application: cookies `HttpOnly` y ningún token en storage.
 
 ---
 
@@ -64,18 +56,15 @@
 | **Etapa 2 · pantry** (Home Dashboard, Inventario, consumo FEFO, outbox offline) | 🟡 Implementada en `feature/etapa-2-pantry`, sin commit/PR | Ver §2b |
 | Pruebas de **seguridad** (Playwright) y **estrés** (k6) | ✅ Escritas y en verde contra FastAPI local | Ver §2b "Seguridad y estrés" |
 
-### Puertas de calidad (última ejecución: 2026-11-27, `feature/pantry-followups`)
+### Puertas de calidad (última ejecución: 2026-12-23, `refactor/online-first-pwa`)
 
 | Puerta | Resultado |
 |---|---|
 | `pnpm lint` | ✅ 0 errores |
 | `pnpm typecheck` | ✅ App + SW |
-| `pnpm test` | ✅ 574/574 (35 archivos) |
-| `pnpm build` | ✅ `/offline` estática; `public/sw.js` precachea 35 URLs (1.18 MB) |
-| Playwright E2E (`pnpm exec playwright test`, incluye `security/`) | ✅ 46/46 (Desktop + Mobile Chrome) con FastAPI local y rate limits relajados |
-| k6 (`pnpm test:stress`): smoke, consume_contention, refresh_storm, idempotent_replay | ✅ 4/4 |
-| k6 `load` / `spike` en prod-like, `DASHBOARD_MODE=aggregate` | ✅ p95 32 ms / 50 ms, 0 errores (`split`: 112 ms / 3,65 s) |
-| Pruebas manuales en Chrome | ⏳ Pendientes (ver §0) |
+| `pnpm test` | ✅ 463/463 (33 archivos) |
+| `pnpm build` | ✅ `/offline` estática; `public/sw.js` precachea 33 URLs (1.09 MB) |
+| Pruebas manuales en navegador | ⏳ Pendientes (ver §0) |
 
 ---
 
@@ -203,18 +192,16 @@ Ya cumplía antes: `<form>` + `<label for>`, `type="email"`, toggle "mostrar con
 
 ## 6. Próximos pasos
 
-1. PR `feature/pantry-followups` → `develop` (merge con confirmación explícita).
-2. Pruebas manuales en Chrome (recorrido en §0) y registrar los hallazgos.
-3. **Etapa 3a: alta manual de productos y lotes** (siguiente bloque; no depende del backend). Pantallas de Stitch:
+1. Abrir y fusionar PR `refactor/online-first-pwa` → `develop` (con confirmación explícita).
+2. Pruebas manuales en navegador (recorrido simplificado en §0) y registrar hallazgos.
+3. **Etapa 3a: alta manual de productos y lotes** (siguiente bloque). Pantallas de Stitch:
    - Hub "Flujo 1: Hub de Entrada Agregar Producto" `f8feeea9718f470eac8844b59e70792f`.
    - "Registro de Producto Fresco" `eeb2144fbae948a2a2d0254c34508679`.
    - "Flujo 3: Configuración de Caducidad y Alertas" `8e7ddf95224042a793be39386f63bf17`.
    - "Producto Guardado con Éxito" `76c02babcfd4458588d46cf8c992275f`.
    - Hooks ya disponibles: `useCreateProductMutation` y `useCreateLocationMutation`, ambos online con `Idempotency-Key`.
-   - Falta `useCreateBatchMutation`, a hacer con la outbox: el `kind` `create-batch` ya está en `OUTBOX_ENDPOINT_RULES`. Hay que resolver el ID temporal si el producto se crea sin conexión (skill `offline-outbox-mutation`).
-   - Reparto: UI con `stitch-ui-builder` (skill `implement-stitch-screen`), mutación offline con `pwa-offline-specialist`, auditoría con `qa-frontend-auditor` y `backend-integration-suites`.
-   - Las pantallas de escáner ("Barcode & Shelf Scanner" `750771d22b144ef68a46083fc9dd6a22`, "Barcode Item Confirmation" `ac5c823f13294ee8b29d1b8b9bba6f6b`, "Ingreso Manual de Código" `a18187a171e144a1884889089b156e40`, "Código Desconocido / Nuevo Producto" `452d98a90d2645cd94681e1a7e759721`, "Escaneo Continuo por Lote" `0a9db6d0f6244850a673b7be975cb235` y los Flujos 2 y 4) esperan a la búsqueda por código de despensa-backend#13.
-4. Siguiente etapa: escáner de códigos de barras (XState v5 + `BarcodeDetector` con fallback), que depende de la búsqueda por código de despensa-backend#13. Pantalla en Stitch con `implement-stitch-screen`.
-5. Pantallas que ya tienen hooks y aún no tienen UI: alta de lote y de producto (`useCreateProductMutation`, `useCreateLocationMutation`).
-6. Detalle menor: `/offline?motivo=limite` mantiene el `<title>` y el pie genéricos.
-7. Decisión de producto: doble campo de contraseña en el registro (§3.1).
+   - Falta `useCreateBatchMutation`: mutación online estándar con `Idempotency-Key` (`useActionMutationId`, sin outbox ni IDs temporales).
+   - Reparto: UI con `stitch-ui-builder` (skill `implement-stitch-screen`), auditoría con `qa-frontend-auditor` y `backend-integration-suites`.
+4. **Etapa 3b: escáner de códigos de barras** (XState v5 + `BarcodeDetector` con fallback, online), desbloqueada con `despensa-backend#13`.
+5. Detalle menor: `/offline?motivo=limite` mantiene el `<title>` y el pie genéricos.
+6. Decisión de producto: doble campo de contraseña en el registro (§3.1).

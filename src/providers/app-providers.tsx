@@ -8,7 +8,7 @@ import { subscribeToConnectionStatus } from "@/lib/offline/connection";
 import { useUiStore } from "@/stores/ui-store";
 
 /**
- * Providers de cliente: `nuqs` (estado en URL), TanStack Query (`offlineFirst`),
+ * Providers de cliente: `nuqs` (estado en URL), TanStack Query (`online`),
  * suscripción al estado de conexión y registro del Service Worker en producción.
  *
  * @remarks La suscripción y el registro ocurren en `useEffect` para que SSR y el
@@ -24,12 +24,12 @@ export function AppProviders({ children }: { children: ReactNode }) {
         defaultOptions: {
           queries: {
             staleTime: 60 * 1000,
-            gcTime: 24 * 60 * 60 * 1000,
+            gcTime: 5 * 60 * 1000,
             retry: 1,
-            networkMode: "offlineFirst",
+            networkMode: "online",
           },
           mutations: {
-            networkMode: "offlineFirst",
+            networkMode: "online",
           },
         },
       }),

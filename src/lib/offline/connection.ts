@@ -11,9 +11,6 @@ interface ConnectionEnvironment {
  * el servidor y el primer render cliente usan siempre `"online"` (valor
  * inicial del store, no persistido) para evitar errores de hidratación.
  *
- * No pisa `"syncing"` con `"online"` (la outbox gestiona ese estado); sí lo
- * pasa a `"offline"` si se pierde la red.
- *
  * @returns función de limpieza que elimina los listeners.
  */
 export function subscribeToConnectionStatus(
@@ -23,8 +20,7 @@ export function subscribeToConnectionStatus(
 ): () => void {
   const sync = () => {
     const next: ConnectionStatus = env.navigator.onLine ? "online" : "offline";
-    const current = getStatus();
-    if (current === next || (current === "syncing" && next === "online")) return;
+    if (getStatus() === next) return;
     setStatus(next);
   };
 

@@ -1,7 +1,6 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { bffFetch, RATE_LIMIT_RETRY_CAP_SECONDS } from "@/lib/api/bff-fetch";
-import { ProblemDetailError } from "@/lib/api/problem";
-import { isTransientError } from "@/lib/offline/outbox";
+import { isTransientError, ProblemDetailError } from "@/lib/api/problem";
 
 afterEach(() => {
   vi.useRealTimers();
@@ -169,7 +168,7 @@ describe("bffFetch ante 429 del refresh (despensa-frontend#6)", () => {
     expect(error).toMatchObject({ status: 429, retry_after: 30 });
     expect((error as ProblemDetailError).errorType).toBe("rate-limit-exceeded");
     expect(refreshCalls()).toBe(2);
-    // La outbox lo trata como transitorio (pausa y reintenta), no como conflicto.
+    // Error transitorio: la clave idempotente se conserva para reintentar.
     expect(isTransientError(error)).toBe(true);
   });
 
