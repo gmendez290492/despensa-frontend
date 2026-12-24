@@ -38,6 +38,6 @@ $env:SCENARIO="smoke"; pnpm test:stress                                         
 | A03 · Inyección y validación | UUID inválido o *path traversal* → 400/404; `Idempotency-Key` abusiva → 400; cantidades hostiles (`-1`, `1e9`, `NaN`…) → 400; campos extra descartados (*mass assignment*). |
 | A03 · XSS almacenado | Un nombre de producto con `<img onerror>` o `<script>` se renderiza como texto en `/` y `/despensa`. |
 | A02/A07 · Secretos | Los tokens nunca aparecen en Web Storage, IndexedDB ni `document.cookie`; las cookies son `HttpOnly` + `SameSite=Lax`. |
-| Sesión | Sin sesión: el BFF responde 401 problem+json y las páginas redirigen a `/login?next=`. El logout vacía la outbox y el estado persistido, y revoca la sesión. |
+| Sesión | Sin sesión: el BFF responde 401 problem+json y las páginas redirigen a `/login?next=`. El logout limpia el estado persistido y revoca la sesión. |
 | A05 · Configuración | Cabeceras `X-Frame-Options`, CSP `frame-ancestors`, `nosniff` y `Referrer-Policy`; el BFF responde con `no-store` y correlation ID; los errores no exponen stack, URL interna ni tokens. |
 | Redirección abierta | Ningún `?next=` externo saca del origen. |

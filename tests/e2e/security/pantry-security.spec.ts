@@ -284,79 +284,17 @@ test.describe("seguridad · pantry", () => {
     await context.close();
   });
 
-  test("logout borra outbox (IndexedDB) y estado persistido; la sesión queda revocada", async ({ browser }) => {
+  test("logout borra el estado persistido y revoca la sesión", async ({ browser }) => {
     const context = await browser.newContext({ baseURL: APP });
     const page = await context.newPage();
     await registerUser(page.request, APP, "logout");
     await seedPantry(page.request, APP);
     await page.goto("/");
     await expect(page.getByText(/Hola,/).first()).toBeVisible();
-    const me = (await (await page.request.get("/api/bff/auth/me")).json()) as { id: string };
-    // Dexie crea la base al primer uso: espera a que exista el store antes de escribir.
-    await page.waitForFunction(
-      () =>
-        new Promise<boolean>((resolve) => {
-          const open = indexedDB.open("DespensaOfflineDB");
-          open.onsuccess = () => {
-            const ok = open.result.objectStoreNames.contains("outboxQueue");
-            open.result.close();
-            resolve(ok);
-          };
-          open.onerror = () => resolve(false);
-        }),
-      undefined,
-      { timeout: 10_000 },
-    );
-    await page.evaluate(async (userId) => {
-      // Simula un conflicto del usuario actual en la outbox antes de cerrar sesión.
-      await new Promise<void>((resolve, reject) => {
-        const open = indexedDB.open("DespensaOfflineDB");
-        open.onsuccess = () => {
-          const db = open.result;
-          const tx = db.transaction("outboxQueue", "readwrite");
-          tx.objectStore("outboxQueue").add({
-            clientMutationId: "qa-logout-0001",
-            endpoint: "/api/bff/pantries/00000000-0000-0000-0000-000000000000/consume",
-            method: "POST",
-            payload: {},
-            pantryId: null,
-            userId,
-            kind: "consume",
-            label: "QA · 1 l",
-            status: "conflict",
-            createdAt: new Date().toISOString(),
-          });
-          tx.oncomplete = () => {
-            db.close(); // no bloquear las conexiones/upgrade de Dexie
-            resolve();
-          };
-          tx.onerror = () => reject(tx.error);
-        };
-        open.onerror = () => reject(open.error);
-      });
-    }, me.id);
     await page.getByRole("button", { name: /cerrar sesión/i }).first().click();
-    // Con cambios sin sincronizar aparece la confirmación (M2b): se fuerza el cierre.
-    const confirm = page.getByRole("dialog");
-    await expect(confirm).toBeVisible();
-    await confirm.getByRole("button", { name: "Cerrar sesión igualmente" }).click();
     await expect(page).toHaveURL(/\/login/);
-    const leftovers = await page.evaluate(async () => {
-      const count = await new Promise<number>((resolve) => {
-        const open = indexedDB.open("DespensaOfflineDB");
-        open.onsuccess = () => {
-          const db = open.result;
-          if (!db.objectStoreNames.contains("outboxQueue")) return resolve(0);
-          const req = db.transaction("outboxQueue").objectStore("outboxQueue").count();
-          req.onsuccess = () => resolve(req.result);
-        };
-        open.onerror = () => resolve(0);
-      });
-      const ui = localStorage.getItem("despensa-ui-storage") ?? "";
-      return { count, ui };
-    });
-    expect(leftovers.count).toBe(0);
-    expect(leftovers.ui).not.toMatch(/"activePantryId":"[0-9a-f-]{36}"/);
+    const ui = await page.evaluate(() => localStorage.getItem("despensa-ui-storage") ?? "");
+    expect(ui).not.toMatch(/"activePantryId":"[0-9a-f-]{36}"/);
     expect((await page.request.get("/api/bff/pantries")).status()).toBe(401);
     await context.close();
   });

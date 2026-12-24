@@ -10,7 +10,7 @@ This block is written and re-added by `next dev` — verify at `node_modules/nex
 
 # Reglas de Arquitectura y Agentes — `despensa-frontend`
 
-Aplicación web y PWA *Offline-First* construida sobre **Next.js 16 (App Router + Turbopack + Cache Components)** y **React 19**, conectada al backend orientado a eventos **Despensa API (FastAPI)** y al sistema de diseño de **Google Stitch** (`Project ID: 1951021510829166998`).
+Aplicación web y PWA (*Online-First* con PWA ligera) construida sobre **Next.js 16 (App Router + Turbopack + Cache Components)** y **React 19**, conectada al backend orientado a eventos **Despensa API (FastAPI)** y al sistema de diseño de **Google Stitch** (`Project ID: 1951021510829166998`).
 
 ## 1. Principios Innegociables de Arquitectura
 
@@ -23,16 +23,16 @@ Aplicación web y PWA *Offline-First* construida sobre **Next.js 16 (App Router 
    - Con `cacheComponents: true` activo en `next.config.ts`, envuelve accesos dinámicos o `useSearchParams` (`nuqs`) dentro de límites `<Suspense>`.
 3. **Gestión de Estado Estricta en 5 Capas:**
    - **Capa 1 — Server Render State:** React Server Components + `<Suspense>` (SEO, recetas públicas, hidratación inicial).
-   - **Capa 2 — Server Async Cache:** **TanStack Query v5** (`networkMode: "offlineFirst"`) para lotes FEFO, productos, alertas y mutaciones optimistas.
+   - **Capa 2 — Server Async Cache:** **TanStack Query v5** (`networkMode: "online"`) para lotes FEFO, productos, alertas y mutaciones optimistas con `Idempotency-Key`.
    - **Capa 3 — URL State:** **`nuqs`** para filtros compartibles (`?location=...&semaforo=...&q=...`), búsqueda y paginación.
    - **Capa 4 — Global Client UI State:** **Zustand** (`src/stores/`) con `devtools` y `persist` únicamente para estado global de UI (`activePantryId`, estado de conexión, cola temporal de escaneo continuo). Prohibido duplicar respuestas crudas del backend en Zustand.
    - **Capa 5 — Form & Finite State:** **React Hook Form + Zod v4** para formularios; **XState v5** para flujos con transiciones críticas como permisos de cámara y lector de códigos de barras.
 4. **Contratos Tipados y Trazabilidad:**
    - Nunca escribas interfaces manuales para payloads de FastAPI: usa los tipos generados en `src/lib/api/schema.d.ts` (`pnpm generate:api` desde `docs/openapi.json`). Consulta `docs/BACKEND_API_CONTEXT.md` para reglas de dominio, semillas y códigos de error.
    - Propaga `X-Correlation-ID` y parsea errores bajo el estándar **RFC 7807 (`application/problem+json`)**.
-5. **Resiliencia PWA *Offline-First*:**
-   - Service Worker gestionado con **Serwist** en `src/sw.ts` (tipado aislado en `tsconfig.sw.json`).
-   - Las mutaciones realizadas sin conexión se registran en **Dexie (`src/lib/db/offline-db.ts`)** siguiendo el patrón *Client Outbox* y marcan estado `"conflict"` si al reconectar FastAPI responde un error de negocio (ej. `400 insufficient-stock`).
+5. **PWA Ligera y Conciencia de Red (*Online-First*):**
+   - Service Worker gestionado con **Serwist** en `src/sw.ts` (tipado aislado en `tsconfig.sw.json`) únicamente para instalabilidad, precache de assets públicos y fallback `/offline`. Nunca cachea datos privados ni APIs.
+   - Sin cola de escritura offline (Client Outbox / IndexedDB): las mutaciones requieren conexión, avisan claramente cuando no hay red (`useIsOffline` + `aria-disabled`) y envían `Idempotency-Key` (`useActionMutationId`) para proteger contra doble toque y microcortes.
 6. **Sistema de Diseño Google Stitch:**
    - Usa exclusivamente los tokens semánticos definidos en `src/app/globals.css` (`bg-surface`, `bg-primary-container`, `--semaforo-*`, tipografías `font-display` *Newsreader* y `font-sans` *Manrope*) y primitivas accesibles de `radix-ui`.
 7. **Plataforma Web Moderna y Documentación:**
@@ -45,11 +45,10 @@ Aplicación web y PWA *Offline-First* construida sobre **Next.js 16 (App Router 
 - **Subagentes especializados (`.agents/agents/`):**
   - `stitch-ui-builder`: Traducción de pantallas de Google Stitch a componentes React 19 + Tailwind v4 + Radix UI, aplicando Modern Web Guidance y documentando con JSDoc.
   - `bff-state-architect`: Implementación de BFF `HttpOnly`, contratos OpenAPI, TanStack Query, Zustand y `nuqs`.
-  - `pwa-offline-specialist`: Service Worker Serwist, colas Offline Outbox en Dexie, reconciliación RFC 7807 y máquinas XState de escáner.
-  - `qa-frontend-auditor`: Auditoría de seguridad cliente, fronteras RSC, accesibilidad WCAG, cobertura JSDoc, cumplimiento de Modern Web Guidance y pruebas en Vitest / Playwright (incluyendo modo offline).
+  - `pwa-offline-specialist`: Service Worker Serwist (PWA ligera), fallback `/offline`, limpieza de Cache Storage en logout y máquinas XState v5 de cámara/escáner.
+  - `qa-frontend-auditor`: Auditoría de seguridad cliente, fronteras RSC, accesibilidad WCAG, cobertura JSDoc, cumplimiento de Modern Web Guidance y pruebas en Vitest / Playwright.
 - **Skills procedimentales (`.agents/skills/`):**
   - `implement-stitch-screen`: Flujo completo desde Stitch MCP hasta ruta Next.js integrada (incluye Modern Web Guidance y JSDoc).
-  - `offline-outbox-mutation`: Receta estándar para mutaciones optimistas con soporte sin red y resolución de conflictos.
   - `backend-integration-suites`: E2E, seguridad (Playwright) y estrés (k6) contra FastAPI local con rate limits relajados; restaura el entorno al terminar.
   - `gitflow-pr-delivery`: Flujo de ramas, puertas de calidad y entrega por Pull Request con CI en verde (solo a petición del usuario; merge con confirmación explícita).
   - `modern-web-guidance`: Skill externa de buenas prácticas de plataforma web (ver abajo).

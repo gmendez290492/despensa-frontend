@@ -3,16 +3,21 @@ import type { ComponentProps } from "react";
 import { beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { OptimisticInsufficientStockError, type ProductStock } from "@/features/pantry/fefo";
 import { ProblemDetailError, problemTypeUri } from "@/lib/api/problem";
+import { useUiStore } from "@/stores/ui-store";
 import { IDS, makeBatch } from "./helpers/pantry-fixtures";
 
 type MutateOptions = { onSuccess?: (data: unknown) => void; onError?: (error: unknown) => void };
 const mutate = vi.fn<(variables: unknown, options?: MutateOptions) => void>();
 
-vi.mock("@/features/pantry/hooks", async (importOriginal) => ({
-  // La lógica real de la Idempotency-Key estable; solo se simula la mutación.
-  useActionMutationId: (await importOriginal<typeof import("@/features/pantry/hooks")>()).useActionMutationId,
-  useConsumeMutation: () => ({ mutate, isPending: false }),
-}));
+vi.mock("@/features/pantry/hooks", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("@/features/pantry/hooks")>();
+  return {
+    // Lógica real de Idempotency-Key y helpers; solo se simula la mutación.
+    isIdempotencyInProgressError: actual.isIdempotencyInProgressError,
+    useActionMutationId: actual.useActionMutationId,
+    useConsumeMutation: () => ({ mutate, isPending: false }),
+  };
+});
 
 const { ConsumeDialog } = await import("@/features/pantry/components/consume-dialog");
 
@@ -72,7 +77,10 @@ function submitQuantity(value: string) {
 }
 
 describe("ConsumeDialog", () => {
-  beforeEach(() => mutate.mockReset());
+  beforeEach(() => {
+    mutate.mockReset();
+    useUiStore.setState({ connectionStatus: "online" });
+  });
 
   it("es un <dialog> nombrado, con producto, cantidad decimal y nota FEFO", () => {
     renderDialog();
@@ -98,7 +106,7 @@ describe("ConsumeDialog", () => {
 
   it("envía la cantidad normalizada, cierra y anuncia el resultado", async () => {
     mutate.mockImplementation((_variables, options) =>
-      options?.onSuccess?.({ queued: false, result: { consumed_quantity: "1.5" } }),
+      options?.onSuccess?.({ consumed_quantity: "1.5" }),
     );
     const { onClose, onConsumed } = renderDialog();
     submitQuantity("1,5");
@@ -107,8 +115,6 @@ describe("ConsumeDialog", () => {
     expect(mutate).toHaveBeenCalledWith(
       expect.objectContaining({
         pantryId: IDS.pantry,
-        productName: "Leche",
-        unitCode: "l",
         input: expect.objectContaining({ product_id: IDS.milk, quantity: "1.5" }),
         clientMutationId: expect.any(String),
       }),
@@ -117,15 +123,15 @@ describe("ConsumeDialog", () => {
     expect(onClose).toHaveBeenCalled();
   });
 
-  it("anuncia el guardado sin conexión cuando queda en la outbox", async () => {
-    mutate.mockImplementation((_variables, options) =>
-      options?.onSuccess?.({ queued: true, clientMutationId: "x" }),
-    );
-    const { onConsumed } = renderDialog();
+  it("sin conexión marca el botón con aria-disabled y bloquea el envío", () => {
+    useUiStore.setState({ connectionStatus: "offline" });
+    renderDialog();
+    const button = screen.getByRole("button", { name: "Registrar consumo" });
+    expect(button).toHaveAttribute("aria-disabled", "true");
+    expect(button).toHaveAccessibleDescription(/Necesitas conexión/);
+
     submitQuantity("1");
-    await waitFor(() =>
-      expect(onConsumed).toHaveBeenCalledWith(expect.stringMatching(/^Guardado sin conexión/)),
-    );
+    expect(mutate).not.toHaveBeenCalled();
   });
 
   it("muestra insufficient-stock del servidor como error del campo", async () => {

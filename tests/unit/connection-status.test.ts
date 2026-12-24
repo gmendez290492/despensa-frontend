@@ -41,14 +41,6 @@ describe("subscribeToConnectionStatus", () => {
     expect(getStatus()).toBe("online");
   });
 
-  it("no pisa 'syncing' con 'online', pero sí pasa a 'offline'", () => {
-    const { go, getStatus } = setup(true, "syncing");
-    go(true);
-    expect(getStatus()).toBe("syncing");
-    go(false);
-    expect(getStatus()).toBe("offline");
-  });
-
   it("la limpieza elimina los listeners", () => {
     const { go, unsubscribe, getStatus } = setup(true);
     unsubscribe();

@@ -1,8 +1,8 @@
 import { create } from "zustand";
 import { devtools, persist } from "zustand/middleware";
 
-/** Estado de conexión mostrado en la UI (`syncing` mientras se vacía la outbox). */
-export type ConnectionStatus = "online" | "offline" | "syncing";
+/** Estado de conexión mostrado en la UI. */
+export type ConnectionStatus = "online" | "offline";
 
 /** Borrador local de un artículo escaneado en modo continuo (aún no enviado a FastAPI). */
 export interface ScannedDraftItem {

@@ -41,8 +41,6 @@ export const PROBLEM_TYPES = {
   backendUnavailable: "backend-unavailable",
   networkError: "network-error",
   unknown: "unknown-error",
-  // Generados por la outbox del cliente (nunca viajan por la red)
-  outboxEntryExpired: "outbox-entry-expired",
 } as const;
 
 /** Unión de los slugs de {@link PROBLEM_TYPES}. */
@@ -331,6 +329,41 @@ export async function parseProblemResponse(
     body = undefined;
   }
   return toProblemDetailError(body, response.status, correlationId, response.headers.get("retry-after"));
+}
+
+/** Slugs que indican un bug del cliente con `Idempotency-Key` (no son transitorios). */
+const CLIENT_IDEMPOTENCY_BUGS: ReadonlySet<string> = new Set([
+  PROBLEM_TYPES.invalidIdempotencyKey,
+  PROBLEM_TYPES.idempotencyKeyReused,
+]);
+
+/**
+ * `true` si el error es transitorio y conviene conservar la misma
+ * `Idempotency-Key` para el reintento manual del usuario:
+ *
+ * - red / `backend-unavailable` / 5xx / `408` / `429`;
+ * - `401`: la sesión no se pudo rotar;
+ * - `409 idempotency-request-in-progress`: FastAPI aún procesa esa clave.
+ *
+ * `422 idempotency-key-reused`, `400 invalid-idempotency-key` y los demás 4xx
+ * son definitivos (no transitorios). Un error que no es `ProblemDetailError`
+ * (p. ej. fallo de transporte o JSON truncado) se considera transitorio para
+ * evitar duplicar el efecto al reintentar.
+ *
+ * @param error - Error capturado al enviar una mutación.
+ * @returns `true` si es transitorio y debe conservarse la clave idempotente.
+ */
+export function isTransientError(error: unknown): boolean {
+  if (!isProblemDetailError(error)) return true;
+  if (CLIENT_IDEMPOTENCY_BUGS.has(error.errorType)) return false;
+  if (
+    error.is(PROBLEM_TYPES.networkError) ||
+    error.is(PROBLEM_TYPES.backendUnavailable) ||
+    error.is(PROBLEM_TYPES.idempotencyRequestInProgress)
+  ) {
+    return true;
+  }
+  return error.status >= 500 || error.status === 401 || error.status === 408 || error.status === 429;
 }
 
 /** Error de red (sin respuesta HTTP) normalizado. */

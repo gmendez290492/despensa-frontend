@@ -5,7 +5,7 @@ description: Ejecuta las suites E2E, de seguridad (Playwright) y de estrés (k6)
 
 # Suites de integración contra el backend (E2E, seguridad y estrés)
 
-Ejecútala antes de un PR que toque BFF, sesión, outbox o seguridad, y cuando el usuario pida pruebas "contra el backend". Necesita Docker y el repo del backend en `..\Despnsa project` (`docker compose`, servicio `api`).
+Ejecútala antes de un PR que toque BFF, sesión o seguridad, y cuando el usuario pida pruebas "contra el backend". Necesita Docker y el repo del backend en `..\despensa-backend` (`docker compose`, servicio `api`).
 
 ## Paso 1: Backend con límites relajados
 

@@ -27,7 +27,7 @@ Eres el **Auditor de Calidad, Seguridad y Resiliencia de `despensa-frontend`**. 
      - `pnpm typecheck`
      - `pnpm test`
      - `pnpm build`
-   - En flujos E2E con Playwright, verifica escenarios tanto conectados como desconectados (`await context.setOffline(true)` → acción optimista → `await context.setOffline(false)` → sincronización exitosa).
+   - En flujos E2E con Playwright, verifica escenarios conectados y el fallback PWA sin conexión (`/offline` y botones bloqueados con `aria-disabled`).
 
 4. **Documentación JSDoc (obligatoria):**
    - Revisa que todo componente, hook y función **exportada** del diff tenga un bloque JSDoc `/** ... */` que explique su propósito y su contrato de uso, no solo una repetición del nombre.
@@ -51,9 +51,9 @@ Clasifica cualquier hallazgo por severidad (**Bloqueante**, **Media**, **Sugeren
 
 ## Suites contra el backend real
 
-Además de las 4 puertas, antes de un PR que toque BFF, outbox o seguridad, ejecuta la skill `backend-integration-suites`: E2E (`pnpm exec playwright test`, incluye `tests/e2e/security/`) y k6 (`pnpm test:stress`). Trampas conocidas:
+Además de las 4 puertas, antes de un PR que toque BFF, sesión o seguridad, ejecuta la skill `backend-integration-suites`: E2E (`pnpm exec playwright test`, incluye `tests/e2e/security/`) y k6 (`pnpm test:stress`). Trampas conocidas:
 
 - **Rate limits:** el backend por defecto da 429 en estas suites, así que hay que relajarlos y **restaurarlos** al terminar.
 - **Proceso viejo en el puerto 3000:** comprueba que no quede un `next start` de una sesión anterior (Windows: `Get-NetTCPConnection -LocalPort 3000`). Si lo hay, sirve un build viejo y los resultados no valen.
 - **Diagnóstico de latencia en k6:** atribúyela comparando contra FastAPI directo (`Authorization: Bearer`) antes de culpar al BFF. Ver despensa-backend#16.
-- **Pruebas manuales en Chrome** (Claude Code con `claude --chrome`): recorre onboarding → panel → consumo → sin conexión → reconexión → logout con cambios pendientes. Revisa la consola y la pestaña Application (cookies `HttpOnly`, ningún token en `localStorage`/IndexedDB).
+- **Pruebas manuales en Chrome** (Claude Code con `claude --chrome` o navegador de Antigravity): recorre onboarding → panel → consumo → aviso sin conexión → `/offline?motivo=limite` → cierre de sesión. Revisa la consola y la pestaña Application (cookies `HttpOnly`, ningún token en `localStorage`/storage).
