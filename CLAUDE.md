@@ -12,5 +12,5 @@ Las reglas de arquitectura son compartidas con otros agentes (Antigravity) y viv
 - **Contexto entre sesiones:** al retomar ("continuemos donde nos quedamos"), lee primero `docs/FRONTEND_CONTEXT.md`; al terminar, actualízalo (estado, puertas de calidad, hallazgos y próximos pasos).
 - **MCP:** usa el servidor `stitch` para pantallas de Google Stitch (Project ID `1951021510829166998`) y `gh` / MCP `github` para PRs y check runs.
 - **Gitflow:** las ramas salen de `develop` y los PR van a `develop` (a `main` solo en `release`). Nunca hagas merge sin confirmación explícita del usuario.
-- **Entorno:** Windows + pnpm. Ejecuta las puertas de calidad (`pnpm lint`, `pnpm typecheck`, `pnpm test`, `pnpm build`) antes de cualquier push.
+- **Entorno:** Windows + pnpm. Ejecuta las puertas de calidad (`pnpm lint`, `pnpm typecheck`, `pnpm test`, `pnpm build`, `pnpm test:smoke`) antes de cualquier push.
 - **Next.js 16:** antes de escribir código de Next, consulta la guía correspondiente en `node_modules/next/dist/docs/` (ver bloque al inicio de `AGENTS.md`).

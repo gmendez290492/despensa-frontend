@@ -23,11 +23,12 @@ Sigue estrictamente estos pasos para entregar cualquier funcionalidad, correcci√
 
 ## Paso 2: Puertas de Calidad Locales
 
-Antes de hacer commit o push, ejecuta las 4 verificaciones y corrige cualquier fallo:
+Antes de hacer commit o push, ejecuta las 5 verificaciones y corrige cualquier fallo:
 1. `pnpm lint`
 2. `pnpm typecheck`
 3. `pnpm test`
 4. `pnpm build`
+5. `pnpm test:smoke` (smoke test en navegador con Playwright)
 
 *(Si el contrato `docs/openapi.json` cambi√≥, ejecuta primero `pnpm generate:api` e incluye `src/lib/api/schema.d.ts` en el commit).*
 

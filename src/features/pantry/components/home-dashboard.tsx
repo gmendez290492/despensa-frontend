@@ -1,6 +1,6 @@
 "use client";
 
-import { Bell, ChevronRight, CircleX, Hourglass, Leaf, Package, Utensils } from "lucide-react";
+import { Bell, ChevronRight, CircleX, Hourglass, Leaf, Package, Plus, Utensils } from "lucide-react";
 import Link from "next/link";
 import { useEffect, useId, useMemo, useRef, useState } from "react";
 import { useAnnounceOnChange } from "@/components/status-announcer";
@@ -343,9 +343,9 @@ function DashboardContent({
           Acciones rápidas
         </h2>
         <div className="grid grid-cols-2 gap-2">
-          <Link href="/despensa" className={buttonVariants({ variant: "primary", size: "md" })}>
-            <Package aria-hidden="true" className="size-4" />
-            Ver inventario
+          <Link href="/agregar" className={buttonVariants({ variant: "primary", size: "md" })}>
+            <Plus aria-hidden="true" className="size-4" />
+            Agregar producto
           </Link>
           <Button
             variant="secondary"
@@ -362,6 +362,10 @@ function DashboardContent({
             Consumo rápido
           </Button>
         </div>
+        <Link href="/despensa" className={buttonVariants({ variant: "secondary", size: "md", fullWidth: true })}>
+          <Package aria-hidden="true" className="size-4" />
+          Ver inventario completo
+        </Link>
         {!hasStock ? (
           <p id={quickConsumeHintId} className="text-xs text-muted-foreground">
             No hay productos con stock para consumir.

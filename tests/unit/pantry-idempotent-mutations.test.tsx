@@ -7,6 +7,7 @@ import { PantryOnboarding } from "@/features/pantry/components/pantry-onboarding
 import {
   isIdempotencyInProgressError,
   useActionMutationId,
+  useCreateBatchMutation,
   useCreateLocationMutation,
   useCreatePantryMutation,
   useCreateProductMutation,
@@ -205,6 +206,27 @@ describe("la cabecera Idempotency-Key llega al fetch del BFF", () => {
     const { result } = renderHook(() => useCreateProductMutation(), { wrapper });
     await act(() => result.current.mutateAsync({ input, idempotencyKey: "prod-key-0001" }));
     expect(calls).toEqual([{ path: "/api/bff/products", key: "prod-key-0001", body: input }]);
+  });
+
+  it("crear lote (envía Idempotency-Key e invalida lotes del hogar)", async () => {
+    const input = {
+      location_id: crypto.randomUUID(),
+      product_id: crypto.randomUUID(),
+      unit_code: "l" as const,
+      quantity: "2",
+      expiration_date: "2027-01-10",
+    };
+    const { calls } = sequenceFetch(() => json({ id: crypto.randomUUID(), ...input }, 201));
+    const { wrapper, queryClient } = setup();
+    const invalidate = vi.spyOn(queryClient, "invalidateQueries");
+    const { result } = renderHook(() => useCreateBatchMutation(), { wrapper });
+    await act(() =>
+      result.current.mutateAsync({ pantryId: IDS.pantry, input, idempotencyKey: "batch-key-0001" }),
+    );
+    expect(calls).toEqual([
+      { path: `/api/bff/pantries/${IDS.pantry}/batches`, key: "batch-key-0001", body: input },
+    ]);
+    expect(invalidate).toHaveBeenCalledWith({ queryKey: pantryKeys.batches(IDS.pantry) });
   });
 });
 

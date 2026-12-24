@@ -26,6 +26,7 @@ Eres el **Auditor de Calidad, Seguridad y Resiliencia de `despensa-frontend`**. 
      - `pnpm typecheck`
      - `pnpm test`
      - `pnpm build`
+     - `pnpm test:smoke` (smoke test en navegador con Playwright)
    - En flujos E2E con Playwright, verifica escenarios conectados y el fallback PWA sin conexión (`/offline` y botones bloqueados con `aria-disabled`).
 
 4. **Documentación JSDoc (obligatoria):**

@@ -44,3 +44,9 @@ jobs:
 
       - name: Production Build (Next.js + Serwist PWA)
         run: pnpm build
+
+      - name: Install Playwright Chromium
+        run: pnpm exec playwright install --with-deps chromium
+
+      - name: Browser Smoke Test (Playwright)
+        run: pnpm test:smoke

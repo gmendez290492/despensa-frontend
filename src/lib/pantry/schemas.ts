@@ -69,9 +69,12 @@ export const createBatchSchema = z
     purchase_date: isoDate.optional(),
     unit_cost: z
       .union([z.string(), z.number()])
-      // Numeric(10, 2): hasta 8 enteros y 2 decimales; acepta coma decimal.
-      .transform((value) => String(value).trim().replace(",", "."))
-      .refine((value) => /^\d{1,8}(\.\d{1,2})?$/.test(value), "Coste inválido.")
+      // Numeric(10, 2): hasta 8 enteros y 2 decimales; acepta coma decimal y vacío → null.
+      .transform((value) => {
+        const cleaned = String(value).trim().replace(",", ".");
+        return cleaned === "" ? null : cleaned;
+      })
+      .refine((value) => value === null || /^\d{1,8}(\.\d{1,2})?$/.test(value), "Coste inválido.")
       .nullish(),
   })
   .refine(
@@ -96,6 +99,8 @@ export type CreatePantryInput = z.output<typeof createPantrySchema>;
 export type JoinPantryInput = z.output<typeof joinPantrySchema>;
 /** Payload de {@link createLocationSchema}. */
 export type CreateLocationInput = z.output<typeof createLocationSchema>;
+/** Entrada de {@link createBatchSchema} (antes de normalizar). */
+export type CreateBatchFormInput = z.input<typeof createBatchSchema>;
 /** Payload de {@link createBatchSchema}. */
 export type CreateBatchInput = z.output<typeof createBatchSchema>;
 
@@ -132,5 +137,7 @@ export const createProductSchema = z.object({
   estimated_shelf_life_days: z.number().int().min(1).max(3650).default(7),
 });
 
+/** Entrada de {@link createProductSchema} (antes de normalizar). */
+export type CreateProductFormInput = z.input<typeof createProductSchema>;
 /** Payload de {@link createProductSchema}. */
 export type CreateProductInput = z.output<typeof createProductSchema>;
