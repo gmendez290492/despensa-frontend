@@ -1,10 +1,11 @@
 "use client";
 
-import { MapPin, Search, X } from "lucide-react";
+import { MapPin, Plus, Search, X } from "lucide-react";
+import Link from "next/link";
 import { debounce, parseAsString, parseAsStringLiteral, useQueryStates } from "nuqs";
 import { useMemo } from "react";
 import { useAnnounceOnChange } from "@/components/status-announcer";
-import { Button } from "@/components/ui/button";
+import { Button, buttonVariants } from "@/components/ui/button";
 import { Input, Label } from "@/components/ui/text-field";
 import type { FoodBatchResponse, LocationResponse, PantryResponse, Semaforo } from "@/features/pantry/api";
 import { filterBatches, inStock, SEMAFORO_LABEL, SEMAFORO_ORDER } from "@/features/pantry/fefo";
@@ -132,10 +133,16 @@ function InventoryContent({ pantry }: { pantry: PantryResponse }) {
 
   return (
     <div className="space-y-4">
-      <p className="text-sm text-muted-foreground">
-        {pantry.name} · {stock.length} {stock.length === 1 ? "lote" : "lotes"} en {locations.length}{" "}
-        {locations.length === 1 ? "ubicación" : "ubicaciones"}
-      </p>
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <p className="text-sm text-muted-foreground">
+          {pantry.name} · {stock.length} {stock.length === 1 ? "lote" : "lotes"} en {locations.length}{" "}
+          {locations.length === 1 ? "ubicación" : "ubicaciones"}
+        </p>
+        <Link href="/agregar" className={buttonVariants({ variant: "primary", size: "md" })}>
+          <Plus aria-hidden="true" className="size-4" />
+          Agregar
+        </Link>
+      </div>
 
       <search className="space-y-3">
         <div className="space-y-1.5">
@@ -215,9 +222,15 @@ function InventoryContent({ pantry }: { pantry: PantryResponse }) {
         </div>
 
         {stock.length === 0 ? (
-          <p className="rounded-[4px] border border-border-sand bg-surface-lowest p-4 text-sm text-muted-foreground">
-            Aún no hay lotes con stock en este hogar.
-          </p>
+          <div className="space-y-3 rounded-[4px] border border-border-sand bg-surface-lowest p-4">
+            <p className="text-sm text-muted-foreground">
+              Aún no hay lotes con stock en este hogar.
+            </p>
+            <Link href="/agregar" className={buttonVariants({ variant: "primary", size: "md" })}>
+              <Plus aria-hidden="true" className="size-4" />
+              Agregar primer producto
+            </Link>
+          </div>
         ) : visible.length === 0 ? (
           <div className="space-y-3 rounded-[4px] border border-border-sand bg-surface-lowest p-4">
             <p className="text-sm text-muted-foreground">Ningún lote coincide con los filtros.</p>

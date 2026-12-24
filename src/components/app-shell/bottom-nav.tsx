@@ -1,6 +1,6 @@
 "use client";
 
-import { House, Package } from "lucide-react";
+import { House, Package, PlusCircle } from "lucide-react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { cn } from "@/lib/utils";
@@ -8,6 +8,7 @@ import { cn } from "@/lib/utils";
 const NAV_ITEMS = [
   { href: "/", label: "Inicio", icon: House },
   { href: "/despensa", label: "Despensa", icon: Package },
+  { href: "/agregar", label: "Agregar", icon: PlusCircle },
 ] as const;
 
 /**

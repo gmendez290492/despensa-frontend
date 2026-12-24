@@ -6,38 +6,29 @@
 > backend en [`BACKEND_API_CONTEXT.md`](./BACKEND_API_CONTEXT.md).
 > Actualízalo al cerrar cada bloque de trabajo.
 
-**Última actualización:** 2026-12-23 · **Rama activa:** `refactor/online-first-pwa` (desde `develop` `f802aa2`, con PR #9 fusionado)
+**Última actualización:** 2026-12-23 · **Rama activa:** `feature/etapa-3a-manual-products-batches` (desde `develop` `2c967a8`, con PR #11 y backend PR #23 fusionados)
 
 ---
 
 ## 0. Traspaso (para retomar en Claude Code o Antigravity)
 
 **Dónde quedó el trabajo:**
-- En `develop`: Etapa 2 (PR #7), issues #5/#6 (PR #8) y PR #9 (`feature/pantry-followups`: dashboard agregado #10, `Idempotency-Key` online, `/offline?motivo=limite`, mejoras MWG, OpenAPI #22). Issues #10 (frontend), #17 y #21 (backend) cerrados.
-- En `refactor/online-first-pwa` (lista para PR hacia `develop`): **simplificación a Online-First + PWA ligera (Opción 1)**:
-  - Retirada toda la capa de escritura offline (`dexie`, `dexie-react-hooks`, `fake-indexeddb`, `offline-db.ts`, `outbox.ts`, `OutboxBanner`, `OutboxSync`, rebase de lotes y modal de logout con pendientes).
-  - Conservada la PWA ligera (`manifest.ts`, Serwist `src/sw.ts`, `/offline` + `/offline?motivo=limite`, `ConnectionStatusPill`, limpieza de Cache Storage en logout) y la `Idempotency-Key` online (`useActionMutationId`, `isTransientError` movida a `src/lib/api/problem.ts`).
-  - `useConsumeMutation` pasa a ser optimista online (`networkMode: "online"`, `Idempotency-Key`); `ConsumeDialog` bloquea el envío sin conexión con `aria-disabled` y aviso visible.
-  - `AppProviders` cambia TanStack Query a `networkMode: "online"` (`gcTime: 5 min`).
-  - Agentes y skills actualizados y sincronizados (`.agents/` ⇄ `.claude/`); retirada la skill `offline-outbox-mutation`.
+- En `develop`: PR #11 (`refactor/online-first-pwa`, Opción 1 sin Dexie/Outbox) y `despensa-backend` PR #23 (issue #13 cerrado).
+- Recorrido en navegador verificado (0 errores de consola y 0 errores 5xx: registro, onboarding, dashboard, `/despensa`, `/offline`, `/offline?motivo=limite`, logout).
+- En `feature/etapa-3a-manual-products-batches` (lista para commit/PR hacia `develop`):
+  - **Refactor previo de complejidad:** `src/features/pantry/hooks.ts` dividido en `hooks/{dashboard,queries,mutations,index}.ts`; añadidos `useCategories`, `useProducts` y `useCreateBatchMutation` (online con `Idempotency-Key`).
+  - **Etapa 3a completa (`/agregar`):**
+    - Hub de entrada (`add-item-flow.tsx`), selección/creación de producto (`add-product-step.tsx` con radios de unidad y búsqueda de catálogo), configuración de lote y caducidad con atajos, creación rápida de ubicaciones y vista previa de semáforo FEFO (`add-batch-step.tsx`), y pantalla de éxito (`add-success-step.tsx`).
+    - Accesos en `AppBottomNav` ("Agregar"), `HomeDashboard` y `InventoryView`.
+    - Pruebas unitarias en `tests/unit/add-item-flow.test.tsx`, `pantry-schemas.test.ts` y `pantry-idempotent-mutations.test.tsx`.
 
 **Cómo retomar:**
-1. Lee `AGENTS.md` y este documento (§1 estado, §6 próximos pasos).
-2. `gh issue list` en `gmendez290492/despensa-frontend` y en `gmendez290492/despensa-backend`.
-3. Abre/fusiona el PR de `refactor/online-first-pwa` → `develop` (con confirmación explícita).
-4. Para validar contra el backend, usa la skill `backend-integration-suites` (Antigravity: `.agents/skills/`; Claude Code: `.claude/skills/`).
+1. Abrir y fusionar PR `feature/etapa-3a-manual-products-batches` → `develop` (con confirmación explícita).
+2. Continuar con **Etapa 3b** (escáner de códigos de barras XState v5 + `BarcodeDetector` + fallback manual, ya desbloqueada por `despensa-backend#13`).
 
 **Issues abiertos relevantes:**
-- Backend:
-  - despensa-backend#13: validador de `purchase_date`, `ilike` sin escapar, búsqueda por código de barras y paginación (en progreso en rama de fix).
-- Frontend: ninguno abierto (#10 cerrado al fusionar PR #9).
-
-**Recorrido manual sugerido en navegador (simplificado sin outbox):**
-1. Registro y onboarding: crear hogar e invitar.
-2. Panel e inventario: filtros y semáforo.
-3. "Registrar consumo" (en línea, optimista) y verificar aviso sin conexión (`aria-disabled`).
-4. `/offline` y `/offline?motivo=limite`.
-5. Cierre de sesión y verificación en Application: cookies `HttpOnly` y ningún token en storage.
+- Backend: ninguno abierto (#13 cerrado con PR #23).
+- Frontend: ninguno abierto.
 
 ---
 
@@ -56,15 +47,15 @@
 | **Etapa 2 · pantry** (Home Dashboard, Inventario, consumo FEFO, outbox offline) | 🟡 Implementada en `feature/etapa-2-pantry`, sin commit/PR | Ver §2b |
 | Pruebas de **seguridad** (Playwright) y **estrés** (k6) | ✅ Escritas y en verde contra FastAPI local | Ver §2b "Seguridad y estrés" |
 
-### Puertas de calidad (última ejecución: 2026-12-23, `refactor/online-first-pwa`)
+### Puertas de calidad (última ejecución: 2026-12-23, `feature/etapa-3a-manual-products-batches`)
 
 | Puerta | Resultado |
 |---|---|
 | `pnpm lint` | ✅ 0 errores |
 | `pnpm typecheck` | ✅ App + SW |
-| `pnpm test` | ✅ 463/463 (33 archivos) |
-| `pnpm build` | ✅ `/offline` estática; `public/sw.js` precachea 33 URLs (1.09 MB) |
-| Pruebas manuales en navegador | ⏳ Pendientes (ver §0) |
+| `pnpm test` | ✅ 469/469 (34 archivos) |
+| `pnpm build` | ✅ `/agregar` y `/offline` estáticas; `public/sw.js` precachea 33 URLs (1.12 MB) |
+| `pnpm test:smoke` (Puerta #5 en CI + local) | ✅ 4/4 (Mobile + Desktop Chrome: smoke público + full-stack `/agregar` → `/despensa` → consumo → logout en 4.7 s) |
 
 ---
 
@@ -192,16 +183,7 @@ Ya cumplía antes: `<form>` + `<label for>`, `type="email"`, toggle "mostrar con
 
 ## 6. Próximos pasos
 
-1. Abrir y fusionar PR `refactor/online-first-pwa` → `develop` (con confirmación explícita).
-2. Pruebas manuales en navegador (recorrido simplificado en §0) y registrar hallazgos.
-3. **Etapa 3a: alta manual de productos y lotes** (siguiente bloque). Pantallas de Stitch:
-   - Hub "Flujo 1: Hub de Entrada Agregar Producto" `f8feeea9718f470eac8844b59e70792f`.
-   - "Registro de Producto Fresco" `eeb2144fbae948a2a2d0254c34508679`.
-   - "Flujo 3: Configuración de Caducidad y Alertas" `8e7ddf95224042a793be39386f63bf17`.
-   - "Producto Guardado con Éxito" `76c02babcfd4458588d46cf8c992275f`.
-   - Hooks ya disponibles: `useCreateProductMutation` y `useCreateLocationMutation`, ambos online con `Idempotency-Key`.
-   - Falta `useCreateBatchMutation`: mutación online estándar con `Idempotency-Key` (`useActionMutationId`, sin outbox ni IDs temporales).
-   - Reparto: UI con `stitch-ui-builder` (skill `implement-stitch-screen`), auditoría con `qa-frontend-auditor` y `backend-integration-suites`.
-4. **Etapa 3b: escáner de códigos de barras** (XState v5 + `BarcodeDetector` con fallback, online), desbloqueada con `despensa-backend#13`.
-5. Detalle menor: `/offline?motivo=limite` mantiene el `<title>` y el pie genéricos.
-6. Decisión de producto: doble campo de contraseña en el registro (§3.1).
+1. Commit, push y PR `feature/etapa-3a-manual-products-batches` → `develop` (merge con confirmación explícita).
+2. **Etapa 3b: escáner de códigos de barras y escaneo continuo** (XState v5 + `BarcodeDetector` con fallback manual), ya desbloqueada por `despensa-backend#13`.
+3. **Etapa 4: Notificaciones y Recetas Anti-Desperdicio** (UI conectada a `GET /notifications`, `GET /recipes`, `GET /recipes/recommended`).
+4. Pulido final: `<title>` y pie de `/offline?motivo=limite`, decisión de producto sobre `confirm_password` en registro, suites `backend-integration-suites` y release `develop` → `main`.

@@ -73,3 +73,4 @@ Antes de abrir o actualizar cualquier Pull Request hacia `develop`:
 2. `pnpm typecheck` (`next typegen` + `tsc` en App y Service Worker con 0 errores)
 3. `pnpm test` (100% de tests unitarios pasando en Vitest)
 4. `pnpm build` (Build de producción Turbopack + generación de `public/sw.js` con Serwist)
+5. `pnpm test:smoke` (Smoke test en navegador con Playwright: rutas públicas/protegidas + flujo E2E completo contra FastAPI cuando el backend local está activo)

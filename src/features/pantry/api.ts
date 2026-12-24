@@ -2,6 +2,7 @@ import type { components } from "@/lib/api/schema";
 import { bffJson } from "@/lib/api/bff-fetch";
 import type {
   ConsumePayload,
+  CreateBatchInput,
   CreateLocationInput,
   CreatePantryInput,
   CreateProductInput,
@@ -15,6 +16,8 @@ import type {
 
 /** Hogar (despensa) del usuario. */
 export type PantryResponse = components["schemas"]["PantryResponse"];
+/** Categoría del catálogo maestro. */
+export type CategoryResponse = components["schemas"]["CategoryResponse"];
 /** Ubicación física dentro de un hogar (nevera, alacena…). */
 export type LocationResponse = components["schemas"]["LocationResponse"];
 /** Lote con semáforo FEFO calculado por FastAPI. */
@@ -49,6 +52,7 @@ export const BFF_PANTRY_ROUTES = {
   batches: (pantryId: string) => `/api/bff/pantries/${encodeURIComponent(pantryId)}/batches`,
   dashboard: (pantryId: string) => `/api/bff/pantries/${encodeURIComponent(pantryId)}/dashboard`,
   consume: (pantryId: string) => `/api/bff/pantries/${encodeURIComponent(pantryId)}/consume`,
+  categories: "/api/bff/categories",
   products: "/api/bff/products",
   notifications: "/api/bff/notifications",
 } as const;
@@ -74,9 +78,21 @@ export const pantryKeys = {
   unreadNotifications: () => ["notifications", "unread"] as const,
 };
 
+/** Parámetros de búsqueda de productos (`GET /api/bff/products`). */
+export interface ProductSearchParams {
+  q?: string;
+  category_id?: string;
+}
+
+/** Query keys del catálogo global de categorías. */
+export const categoryKeys = {
+  all: ["categories"] as const,
+};
+
 /** Query keys del catálogo global de productos (no cuelga de un hogar). */
 export const productKeys = {
   all: ["products"] as const,
+  list: (params: ProductSearchParams = {}) => ["products", params] as const,
 };
 
 /**
@@ -154,6 +170,33 @@ export function createLocationRequest(
 }
 
 /**
+ * `GET /api/bff/categories` (catálogo público de categorías).
+ *
+ * @returns Categorías ordenadas alfabéticamente.
+ * @throws {ProblemDetailError} Red, 5xx.
+ */
+export function fetchCategories(): Promise<CategoryResponse[]> {
+  return bffJson<CategoryResponse[]>(BFF_PANTRY_ROUTES.categories);
+}
+
+/**
+ * `GET /api/bff/products` filtrado opcionalmente por categoría o texto/barcode.
+ *
+ * @param params - {@link ProductSearchParams}.
+ * @returns Productos coincidentes (paginados en el backend).
+ * @throws {ProblemDetailError} `400`, `401`, red, 5xx.
+ */
+export function fetchProducts(params: ProductSearchParams = {}): Promise<ProductResponse[]> {
+  const search = new URLSearchParams();
+  if (params.q?.trim()) search.set("q", params.q.trim());
+  if (params.category_id) search.set("category_id", params.category_id);
+  const query = search.toString();
+  return bffJson<ProductResponse[]>(
+    query ? `${BFF_PANTRY_ROUTES.products}?${query}` : BFF_PANTRY_ROUTES.products,
+  );
+}
+
+/**
  * `POST /api/bff/products` con `Idempotency-Key`.
  *
  * @param input - Producto (ya validado con `createProductSchema`).
@@ -163,6 +206,27 @@ export function createLocationRequest(
  */
 export function createProductRequest(input: CreateProductInput, idempotencyKey: string): Promise<ProductResponse> {
   return bffJson<ProductResponse>(BFF_PANTRY_ROUTES.products, {
+    method: "POST",
+    json: input,
+    headers: idempotencyHeaders(idempotencyKey),
+  });
+}
+
+/**
+ * `POST /api/bff/pantries/{id}/batches` con `Idempotency-Key`.
+ *
+ * @param pantryId - Hogar.
+ * @param input - Datos del lote (ya validados con `createBatchSchema`).
+ * @param idempotencyKey - Clave de la intención del usuario (estable entre reintentos).
+ * @returns El lote recién creado con `semaforo` y `dias_para_vencer`.
+ * @throws {ProblemDetailError} `pantry-access-denied`, `location-not-found`, `product-not-found`, `unit-not-found`, `idempotency-request-in-progress`…
+ */
+export function createBatchRequest(
+  pantryId: string,
+  input: CreateBatchInput,
+  idempotencyKey: string,
+): Promise<FoodBatchResponse> {
+  return bffJson<FoodBatchResponse>(BFF_PANTRY_ROUTES.batches(pantryId), {
     method: "POST",
     json: input,
     headers: idempotencyHeaders(idempotencyKey),

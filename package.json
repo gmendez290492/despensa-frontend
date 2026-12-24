@@ -12,6 +12,7 @@
     "test": "vitest run",
     "test:watch": "vitest",
     "test:e2e": "playwright test",
+    "test:smoke": "playwright test tests/e2e/smoke.spec.ts",
     "test:security": "playwright test tests/e2e/security",
     "test:stress": "node scripts/run-k6.mjs"
   },

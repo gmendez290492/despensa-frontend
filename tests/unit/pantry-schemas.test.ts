@@ -71,8 +71,9 @@ describe("createBatchSchema", () => {
     expiration_date: "2026-12-10",
   };
 
-  it("acepta coste con coma decimal (Numeric(10,2))", () => {
+  it("acepta coste con coma decimal (Numeric(10,2)) y convierte vacío en null", () => {
     expect(createBatchSchema.parse({ ...base, unit_cost: "12,50" }).unit_cost).toBe("12.50");
+    expect(createBatchSchema.parse({ ...base, unit_cost: "  " }).unit_cost).toBeNull();
   });
 
   it("rechaza coste con 3 decimales y unidades fuera del catálogo", () => {
