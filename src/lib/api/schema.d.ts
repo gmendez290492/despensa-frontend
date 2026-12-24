@@ -302,6 +302,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/pantry/vision/analyze": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Analizar imagen de alimentos con IA (multi-proveedor)
+         * @description Extrae productos candidatos de una foto sin persistirla y los cruza con el catálogo.
+         */
+        post: operations["analyze_pantry_image_api_v1_pantry_vision_analyze_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/notifications": {
         parameters: {
             query?: never;
@@ -1154,6 +1174,60 @@ export interface components {
              * Format: date-time
              */
             created_at: string;
+        };
+        /**
+         * VisionAnalyzeRequest
+         * @description Imagen comprimida en base64 para extraer productos candidatos con IA.
+         */
+        VisionAnalyzeRequest: {
+            /** Image Base64 */
+            image_base64: string;
+            /**
+             * Mime Type
+             * @default image/jpeg
+             * @enum {string}
+             */
+            mime_type: "image/jpeg" | "image/png" | "image/webp";
+        };
+        /**
+         * VisionAnalyzeResponse
+         * @description Respuesta del análisis de imagen por IA.
+         */
+        VisionAnalyzeResponse: {
+            /** Provider */
+            provider: string;
+            /** Model */
+            model: string;
+            /** Items */
+            items: components["schemas"]["VisionCandidateItem"][];
+        };
+        /**
+         * VisionCandidateItem
+         * @description Borrador de producto detectado por IA, enriquecido con matching del catálogo.
+         */
+        VisionCandidateItem: {
+            /** Name */
+            name: string;
+            /** Category Guess */
+            category_guess?: string | null;
+            /** Matched Category Id */
+            matched_category_id?: string | null;
+            /** Matched Product Id */
+            matched_product_id?: string | null;
+            /** Matched Product Name */
+            matched_product_name?: string | null;
+            /** Quantity */
+            quantity: string;
+            /** Unit Code */
+            unit_code: string;
+            /** Barcode */
+            barcode?: string | null;
+            /** Expiration Date */
+            expiration_date?: string | null;
+            /** Estimated Shelf Life Days */
+            estimated_shelf_life_days: number;
+            /** Confidence */
+            confidence: number;
         };
     };
     responses: never;
@@ -2540,6 +2614,124 @@ export interface operations {
                             msg: string;
                             type?: string;
                         }[];
+                    };
+                };
+            };
+        };
+    };
+    analyze_pantry_image_api_v1_pantry_vision_analyze_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["VisionAnalyzeRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["VisionAnalyzeResponse"];
+                };
+            };
+            /** @description - `invalid-vision-image`: Invalid Vision Image */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": {
+                        /** @enum {string} */
+                        type: "https://despensa.api/errors/invalid-vision-image";
+                        title: string;
+                        status: number;
+                        detail?: string;
+                        instance?: string;
+                        correlation_id?: string | null;
+                    };
+                };
+            };
+            /**
+             * @description - `invalid-token`: Invalid or Expired Token
+             *     - `invalid-credentials`: Invalid Credentials
+             */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": {
+                        /** @enum {string} */
+                        type: "https://despensa.api/errors/invalid-token" | "https://despensa.api/errors/invalid-credentials";
+                        title: string;
+                        status: number;
+                        detail?: string;
+                        instance?: string;
+                        correlation_id?: string | null;
+                    };
+                };
+            };
+            /** @description - `validation-error`: cuerpo, ruta o query inválidos; `errors` detalla cada campo */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": {
+                        /** @enum {string} */
+                        type: "https://despensa.api/errors/validation-error";
+                        title: string;
+                        status: number;
+                        detail?: string;
+                        instance?: string;
+                        correlation_id?: string | null;
+                        /** @description Solo en `validation-error`: un elemento por campo inválido. */
+                        errors?: {
+                            loc: (string | number)[];
+                            msg: string;
+                            type?: string;
+                        }[];
+                    };
+                };
+            };
+            /** @description - `rate-limit-exceeded`: Too Many Requests */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": {
+                        /** @enum {string} */
+                        type: "https://despensa.api/errors/rate-limit-exceeded";
+                        title: string;
+                        status: number;
+                        detail?: string;
+                        instance?: string;
+                        correlation_id?: string | null;
+                    };
+                };
+            };
+            /** @description - `vision-provider-unavailable`: Vision Provider Unavailable */
+            502: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": {
+                        /** @enum {string} */
+                        type: "https://despensa.api/errors/vision-provider-unavailable";
+                        title: string;
+                        status: number;
+                        detail?: string;
+                        instance?: string;
+                        correlation_id?: string | null;
                     };
                 };
             };

@@ -141,3 +141,24 @@ export const createProductSchema = z.object({
 export type CreateProductFormInput = z.input<typeof createProductSchema>;
 /** Payload de {@link createProductSchema}. */
 export type CreateProductInput = z.output<typeof createProductSchema>;
+
+/** Tipos MIME aceptados por `POST /api/v1/pantry/vision/analyze`. */
+export const VISION_MIME_TYPES = ["image/jpeg", "image/png", "image/webp"] as const;
+
+/** Unión de {@link VISION_MIME_TYPES}. */
+export type VisionMimeType = (typeof VISION_MIME_TYPES)[number];
+
+/** `POST /pantry/vision/analyze` → imagen comprimida en base64 (sin prefijo data URL). */
+export const visionAnalyzeSchema = z.object({
+  image_base64: z
+    .string()
+    .trim()
+    .min(16, "La imagen está vacía o incompleta.")
+    .max(6_000_000, "La imagen supera el tamaño máximo permitido."),
+  mime_type: z.enum(VISION_MIME_TYPES).default("image/jpeg"),
+});
+
+/** Entrada de {@link visionAnalyzeSchema} (antes de aplicar defaults). */
+export type VisionAnalyzeFormInput = z.input<typeof visionAnalyzeSchema>;
+/** Payload validado de {@link visionAnalyzeSchema}. */
+export type VisionAnalyzeInput = z.output<typeof visionAnalyzeSchema>;

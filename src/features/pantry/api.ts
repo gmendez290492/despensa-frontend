@@ -7,6 +7,7 @@ import type {
   CreatePantryInput,
   CreateProductInput,
   JoinPantryInput,
+  VisionAnalyzeInput,
 } from "@/lib/pantry/schemas";
 
 /**
@@ -30,6 +31,10 @@ export type ConsumeResultResponse = components["schemas"]["ConsumeResultResponse
 export type NotificationListResponse = components["schemas"]["NotificationListResponse"];
 /** Producto del catálogo global. */
 export type ProductResponse = components["schemas"]["ProductResponse"];
+/** Borrador de producto detectado por el endpoint de visión IA. */
+export type VisionCandidateItem = components["schemas"]["VisionCandidateItem"];
+/** Respuesta de `POST /pantry/vision/analyze`. */
+export type VisionAnalyzeResponse = components["schemas"]["VisionAnalyzeResponse"];
 /**
  * Respuesta agregada del panel (`GET /pantries/{id}/dashboard`): hogares,
  * ubicaciones, lotes FEFO y `unread_notifications`, idénticos a sus endpoints
@@ -55,6 +60,7 @@ export const BFF_PANTRY_ROUTES = {
   categories: "/api/bff/categories",
   products: "/api/bff/products",
   notifications: "/api/bff/notifications",
+  visionAnalyze: "/api/bff/pantry/vision/analyze",
 } as const;
 
 /**
@@ -288,4 +294,20 @@ export function fetchUnreadNotifications(): Promise<NotificationListResponse> {
   return bffJson<NotificationListResponse>(
     `${BFF_PANTRY_ROUTES.notifications}?unread_only=true&limit=1`,
   );
+}
+
+/**
+ * `POST /api/bff/pantry/vision/analyze`: analiza una foto comprimida con el
+ * proveedor de IA configurado en el backend (`mock`, `gemini`, `anthropic`,
+ * `openai_compatible`) y devuelve productos candidatos cruzados con el catálogo.
+ *
+ * @param input - Imagen en base64 y tipo MIME (ya validados con `visionAnalyzeSchema`).
+ * @returns Lista de candidatos detectados con proveedor y modelo usados.
+ * @throws {ProblemDetailError} `invalid-vision-image`, `rate-limit-exceeded`, `vision-provider-unavailable`, red, 5xx.
+ */
+export function analyzePantryImageRequest(input: VisionAnalyzeInput): Promise<VisionAnalyzeResponse> {
+  return bffJson<VisionAnalyzeResponse>(BFF_PANTRY_ROUTES.visionAnalyze, {
+    method: "POST",
+    json: input,
+  });
 }

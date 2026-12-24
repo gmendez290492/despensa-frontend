@@ -42,6 +42,8 @@ Referencia canónica para desarrolladores y subagentes de `despensa-frontend`. E
 - `GET /api/v1/pantries/{pantry_id}/batches` *(Bearer, protegido IDOR)* → `200 FoodBatchResponse[]` ordenados por **FEFO** (`dias_para_vencer`, `semaforo`: `"ÓPTIMO" | "PRECAUCIÓN" | "CRÍTICO" | "VENCIDO"`, cantidades como `string` decimal).
 - `POST /api/v1/pantries/{pantry_id}/batches` *(Bearer, protegido IDOR)* → Body: `{ location_id, product_id, unit_code, quantity (>0), expiration_date (YYYY-MM-DD), purchase_date?, unit_cost? }` → `201 FoodBatchResponse`.
 - `POST /api/v1/pantries/{pantry_id}/consume` *(Bearer, protegido IDOR)* → Body: `{ product_id, quantity (>0), notes? }` → `200 ConsumeResultResponse` (`requested_quantity`, `consumed_quantity`, `remaining_stock`, `batches_affected[]`).
+- `POST /api/v1/pantry/vision/analyze` *(Bearer, rate-limited 20/min)* → Body: `{ image_base64, mime_type ("image/jpeg" | "image/png" | "image/webp") }` → `200 VisionAnalyzeResponse` (`provider`, `model`, `items[]` con `matched_category_id`, `matched_product_id`, `quantity`, `unit_code`, `barcode`, `expiration_date`, `estimated_shelf_life_days`, `confidence`). Arquitectura Ports & Adapters (`VisionAnalyzer`): `mock` (por defecto sin API key), `gemini`, `anthropic` (Claude Sonnet) y `openai_compatible`. Errores: `400 invalid-vision-image`, `429 rate-limit-exceeded`, `502 vision-provider-unavailable`.
+  - **BFF:** `POST /api/bff/pantry/vision/analyze` (`handleAuthenticated`, CSRF + Zod `visionAnalyzeSchema`).
 - `GET /api/v1/pantries/{pantry_id}/dashboard` *(Bearer, protegido IDOR; despensa-backend #18/#19, issue frontend #10)* → `200 PantryDashboardResponse` `{ pantries, locations, batches, unread_notifications }`: `pantries` idéntico a `GET /pantries`, `locations` a `GET /pantries/{id}/locations`, `batches` a `GET /pantries/{id}/batches` (solo `available`, FEFO, con semáforo) y `unread_notifications` = no leídas del **usuario** en todas sus despensas (el `unread_count` de `GET /notifications`). Sin query params ni `Idempotency-Key`. Errores: `401 invalid-token`; `403 pantry-access-denied` si no es miembro **o la despensa no existe** (no hay `pantry-not-found`); `422` si el id no es UUID (el BFF responde antes `400 invalid-request`).
   - **BFF:** `GET /api/bff/pantries/{pantryId}/dashboard` (`handleAuthenticated` + `uuidParams`, `Cache-Control: no-store`, `X-Correlation-ID`).
   - **Cliente:** `usePantryDashboard(pantryId)` (`pantryKeys.dashboard(id)` = `["pantries", id, "dashboard"]`) **siembra** `pantryKeys.list()`, `locations(id)`, `batches(id)` y `unreadNotifications()` con el `updatedAt` de llegada; no siembra los lotes si hay un consumo de ese hogar en vuelo o enviado mientras viajaba, ni ninguna clave actualizada, invalidada o en fetch propio entretanto. `usePantries` usa el dashboard del `activePantryId` guardado (cae a `GET /pantries` ante cualquier error salvo `401`). Las queries sueltas que arrancan con un dashboard en vuelo esperan su respuesta (un `403` se propaga a lotes y ubicaciones sin repetir la petición). Los refetch tras mutaciones, foco y reconexión siguen en las claves sueltas.
@@ -89,7 +91,9 @@ Estructura estándar devuelta por FastAPI en errores de dominio:
 | `invalid-invite-code` | `404` | Código de invitación inválido |
 | `already-pantry-member` | `409` | El usuario ya es miembro de esa despensa |
 | `unit-not-found` | `400` | `unit_code` fuera del catálogo (`g, kg, ml, l, pza`) |
-| `insufficient-stock` | `400` | Stock insuficiente al consumir (clave en conflictos offline) |
+| `insufficient-stock` | `400` | Stock insuficiente al consumir |
+| `invalid-vision-image` | `400` | Imagen base64 corrupta o supera `VISION_MAX_IMAGE_BYTES` (4 MB) |
+| `vision-provider-unavailable` | `502` | Fallo de red, timeout o respuesta inválida del proveedor IA |
 | `notification-not-found` / `recipe-not-found` | `404` | ID no encontrado |
 
 ---
